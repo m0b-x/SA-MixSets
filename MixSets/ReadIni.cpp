@@ -6,6 +6,7 @@
 #include "IMFX/MuzzleLight.h"
 #include "IMFX/BackfireFx.h"
 #include "FrameEffects.h"
+#include "Roadsigns.h"
 #include <algorithm>
 #include "CGame.h"
 #include "CGeneral.h"
@@ -539,6 +540,10 @@ void MixSets::ReadIni_BeforeFirstFrame()
 	if (!ReadIniFloat(ini, &lg, "New_Additions", "LightningFlashLength", &G_LightningFlashLength)) G_LightningFlashLength = -1.0f;
 	G_OverrideSoundizeThunder = ReadIniBool(ini, &lg, "New_Additions", "OverrideSoundizeThunder");
 	FrameEffects::Setup();
+
+	if (!ReadIniFloat(ini, &lg, "New_Additions", "RoadsignTextPull", &G_RoadsignTextPull)) G_RoadsignTextPull = -1.0f;
+	G_RoadsignMipmaps = ReadIniBool(ini, &lg, "New_Additions", "RoadsignMipmaps");
+	Roadsigns::Setup();
 
 
 	lg.flush();

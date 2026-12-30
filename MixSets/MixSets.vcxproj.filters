@@ -3,6 +3,7 @@
   <ItemGroup>
     <ClCompile Include="MixSets.cpp" />
     <ClCompile Include="FrameEffects.cpp" />
+    <ClCompile Include="Roadsigns.cpp" />
     <ClCompile Include="ReadIni.cpp" />
     <ClCompile Include="IMFX\Gunflashes.cpp">
       <Filter>IMFX</Filter>
@@ -31,6 +32,7 @@
     </ClInclude>
     <ClInclude Include="MixSets.h" />
     <ClInclude Include="FrameEffects.h" />
+    <ClInclude Include="Roadsigns.h" />
     <ClInclude Include="IMFX\BackfireFx.h">
       <Filter>IMFX</Filter>
     </ClInclude>

@@ -42,6 +42,8 @@ There are no automated tests. Runtime behaviour can only be checked in game, usi
   - `GunflashLimits.h` decides what `GunflashOptimize` skips, without game dependencies. Emitters often create a single particle, so lowering only the rate of an effect makes parts of it disappear; see `ReduceParticles` in `WeaponFx.cpp`.
 - `MixSets/FrameEffects.cpp`: effects which the game counts in frames (drunk camera and steering, lightning).
 - `MixSets/GamePatch.cpp`: replaces code of the game for an ini option, and undoes it on reload without touching the changes of other mods. Use it for new options instead of `WriteMemory` or `MakeNOP`; most old options don't use it yet.
+- `MixSets/AlphaList.cpp`: faster sorting of transparent objects. The original takes four times as long for twice the objects.
+- `MixSets/ProcObjects.cpp`: draw distance of the procedural objects (procobj.dat). The comment in `ProcObjects.h` lists the limits of the game that are in the way.
 - `MixSets/Roadsigns.cpp`: text of the road signs (z-fighting with the board, mipmaps).
 - `MixSets/AnimNameViewer/`: on-screen animation name overlay.
 - `MixSets/IniReader/`: third-party ini parser.
@@ -58,5 +60,7 @@ A new option normally needs a `G_*` member in `MixSets.h` and a `ReadIni*` call 
 
 - The engine can't draw effects with `FX_INFO_TRAIL` or `FX_INFO_DIR` as local particles (it skips their transform). `WeaponFx::Spawn` detects them and moves world particles instead.
 - `MixSets.cpp` is Latin-1, not UTF-8, and `MixSets.cpp`, `ReadIni.cpp` and the `.vcxproj` use CRLF. Edit them in a way that preserves the bytes.
+- Only 150 dynamic objects of all kinds can exist (`CObject::nNoTempObjects`, 0xBB4A70). With more, the game silently creates no new ones: no trees that can be knocked over, no lost parts of vehicles.
+- Don't raise `m_fDrawDistance` of a model for good: map objects with more than 300 units (times the draw distance setting) are loaded as "big buildings", without collision.
 - `CFont` reads past the end of a string that has a `~` without a second one. Replace `~` in any text that comes from files before printing it.
 - `RpAnimBlendClumpGetNumAssociations` crashes on a clump without animation data. `RpAnimBlendClumpGetFirstAssociation` returns null for it.

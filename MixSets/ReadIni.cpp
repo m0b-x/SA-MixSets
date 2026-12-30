@@ -5,8 +5,10 @@
 #include "IMFX/Gunflashes.h"
 #include "IMFX/MuzzleLight.h"
 #include "IMFX/BackfireFx.h"
+#include "AlphaList.h"
 #include "FrameEffects.h"
 #include "GamePatch.h"
+#include "ProcObjects.h"
 #include "Roadsigns.h"
 #include <algorithm>
 #include "CGame.h"
@@ -1745,6 +1747,11 @@ void MixSets::ReadIni()
 		if ((!inSAMP || (inSAMP && dtSAMP)) && ReadIniFloat(ini, &lg, "Densities", "MaxGrassDist", &f)) {
 			WriteMemory<float>(0x5DDB3D + 1, f, true);
 		}
+
+		if ((inSAMP && !dtSAMP) || !ReadIniFloat(ini, &lg, "Densities", "ProcObjDrawDist", &G_ProcObjDrawDist)) G_ProcObjDrawDist = -1.0f;
+		ProcObjects::Setup();
+		G_FastAlphaSort = ReadIniBool(ini, &lg, "Densities", "FastAlphaSort") || G_ProcObjDrawDist >= 0.0f;
+		AlphaList::Setup();
 
 		if ((!inSAMP || (inSAMP && dtSAMP)) && ReadIniFloat(ini, &lg, "Densities", "PedWeaponDrawDist", &f)) {
 			G_PedWeaponDrawDist = f;

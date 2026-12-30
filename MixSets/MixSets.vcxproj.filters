@@ -2,8 +2,10 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <ClCompile Include="MixSets.cpp" />
+    <ClCompile Include="AlphaList.cpp" />
     <ClCompile Include="FrameEffects.cpp" />
     <ClCompile Include="GamePatch.cpp" />
+    <ClCompile Include="ProcObjects.cpp" />
     <ClCompile Include="Roadsigns.cpp" />
     <ClCompile Include="ReadIni.cpp" />
     <ClCompile Include="IMFX\Gunflashes.cpp">
@@ -31,8 +33,10 @@
       <Filter>IMFX</Filter>
     </ClInclude>
     <ClInclude Include="MixSets.h" />
+    <ClInclude Include="AlphaList.h" />
     <ClInclude Include="FrameEffects.h" />
     <ClInclude Include="GamePatch.h" />
+    <ClInclude Include="ProcObjects.h" />
     <ClInclude Include="OmpClientExit.h" />
     <ClInclude Include="Roadsigns.h" />
     <ClInclude Include="IMFX\BackfireFx.h">

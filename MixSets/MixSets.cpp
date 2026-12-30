@@ -18,6 +18,7 @@
 #include "CMessages.h"
 #include "CGame.h"
 #include "IMFX/Gunflashes.h"
+#include "FrameEffects.h"
 
 // Other
 #include "..\injector\assembly.hpp"
@@ -155,6 +156,8 @@ MixSets::MixSets()
 		{
 			if (bEnabled)
 			{
+				FrameEffects::OnFrame();
+
 				if (Read)
 				{
 					ReadIni();

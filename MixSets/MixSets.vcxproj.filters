@@ -2,6 +2,7 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <ClCompile Include="MixSets.cpp" />
+    <ClCompile Include="FrameEffects.cpp" />
     <ClCompile Include="ReadIni.cpp" />
     <ClCompile Include="IMFX\Gunflashes.cpp">
       <Filter>IMFX</Filter>
@@ -29,6 +30,7 @@
       <Filter>IMFX</Filter>
     </ClInclude>
     <ClInclude Include="MixSets.h" />
+    <ClInclude Include="FrameEffects.h" />
     <ClInclude Include="IMFX\BackfireFx.h">
       <Filter>IMFX</Filter>
     </ClInclude>

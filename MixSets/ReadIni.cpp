@@ -5,6 +5,7 @@
 #include "IMFX/Gunflashes.h"
 #include "IMFX/MuzzleLight.h"
 #include "IMFX/BackfireFx.h"
+#include "FrameEffects.h"
 #include <algorithm>
 #include "CGame.h"
 #include "CGeneral.h"
@@ -532,6 +533,12 @@ void MixSets::ReadIni_BeforeFirstFrame()
 		patch::SetRaw(0x6B7EB5, (void*)patchData1, sizeof(patchData1));
 		patch::SetRaw(0x6B7EB6, (void*)patchData2, sizeof(patchData2));
 	}
+
+	if (!ReadIniFloat(ini, &lg, "New_Additions", "DrunkEffectFPS", &G_DrunkEffectFPS)) G_DrunkEffectFPS = -1.0f;
+	if (!ReadIniFloat(ini, &lg, "New_Additions", "ThunderFrequency", &G_ThunderFrequency)) G_ThunderFrequency = -1.0f;
+	if (!ReadIniFloat(ini, &lg, "New_Additions", "LightningFlashLength", &G_LightningFlashLength)) G_LightningFlashLength = -1.0f;
+	G_OverrideSoundizeThunder = ReadIniBool(ini, &lg, "New_Additions", "OverrideSoundizeThunder");
+	FrameEffects::Setup();
 
 
 	lg.flush();

@@ -116,6 +116,7 @@
     <ClCompile Include="IMFX\MuzzleLight.cpp" />
     <ClCompile Include="IMFX\Gunflashes.cpp" />
     <ClCompile Include="IMFX\WeaponFx.cpp" />
+    <ClCompile Include="FrameEffects.cpp" />
     <ClCompile Include="MixSets.cpp" />
     <ClCompile Include="ReadIni.cpp" />
   </ItemGroup>
@@ -127,6 +128,7 @@
     <ClInclude Include="IMFX\Gunflashes.h" />
     <ClInclude Include="IniReader\IniReader.h" />
     <ClInclude Include="IniReader\ini_parser.hpp" />
+    <ClInclude Include="FrameEffects.h" />
     <ClInclude Include="MixSets.h" />
     <ClInclude Include="ReadIni.h" />
     <ClInclude Include="IMFX\WeaponData.h" />

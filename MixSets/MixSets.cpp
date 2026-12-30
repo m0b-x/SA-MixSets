@@ -31,6 +31,25 @@ using namespace std;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
+// CPathFind::SwitchOffNodeAndNeighbours writes to its second output without checking it, but the game passes null
+// when it follows a road from node to node. It happens if a road that is switched off branches, each time the paths
+// of its area are loaded. SA-MP catches the exception ("Exception 0xC0000005 at 0x1564790"), which leaves the
+// streaming in the middle of the load
+static void __fastcall SwitchOffNodeAndNeighbours_NullFix(void* pathFind, int, void* node, void** next1, void** next2, bool switchOff, bool backToOriginal)
+{
+	void* unused;
+	CallMethod<0x452160>(pathFind, node, next1, next2 ? next2 : &unused, switchOff, backToOriginal);
+}
+
+static void FixRoadSwitchCrash()
+{
+	for (uintptr_t address : { 0x452987, 0x4529B0 }) {
+		// Leave it alone if another mod has changed it
+		if (ReadMemory<uint8_t>(address, true) == 0xE8 && GetBranchDestination(address, true).as_int() == 0x452160)
+			patch::RedirectCall(address, SwitchOffNodeAndNeighbours_NullFix);
+	}
+}
+
 class MixSets mixSets;
 
 MixSets::MixSets()
@@ -128,6 +147,8 @@ MixSets::MixSets()
 			ReadIni_BeforeFirstFrame();
 
 			if (bEnabled) {
+				FixRoadSwitchCrash();
+
 				if (lang == languages::PT)
 					lg << "\n" << "Terminado de ler o ini na inicialização do jogo" << "\n\n";
 				else

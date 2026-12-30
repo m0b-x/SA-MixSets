@@ -1005,7 +1005,7 @@ void MixSets::ReadIni()
 		if (G_WaveLightingCamHei == -1.0f) G_WaveLightingCamHei = 0.0f;
 		if (G_WaveLightingMult == -1.0f) G_WaveLightingMult = 1.0f;
 		injector::MakeInline<0x6E7141, 0x6E7141 + 5>([](injector::reg_pack& regs) {
-			reinterpret_cast<CVector*>(regs.ecx)->Normalise(); // original code
+			plugin::CallMethod<0x59C910>(reinterpret_cast<CVector*>(regs.ecx)); // original code: CVector::Normalise
 			if (CGame::currArea == 0)
 			{
 				float camHeight = TheCamera.GetPosition().z;

@@ -266,7 +266,7 @@ void __fastcall Gunflashes::MyTriggerGunflash(Fx_c* fx, int, CEntity* entity, CV
 	}
 	else {
 
-		if (DistanceBetweenPoints(target, origin) > 0.0f) {
+		if (CVector::Distance(target, origin) > 0.0f) {
 			const char* flashName = g_gunflashConfig.getDefaultGunflashParticleName();
 			const char* smokeName = g_gunflashConfig.getDefaultGunflashSmokeParticleName();
 			RwMatrix fxMat;
@@ -588,7 +588,7 @@ void Gunflashes::CreateGunflashEffectsForPed(CPed* ped) {
 
 				if (!isDualWeilding && ped->m_pedIK.bUseArm) attachedToBone = false;
 
-				RwV3d gunflashOffset = weapInfo->m_vecFireOffset.ToRwV3d();
+				RwV3d gunflashOffset = weapInfo->m_vecFireOffset;
 				RwV3d underflashOffset = { g_gunflashConfig.getUnderflashOffsetX(), g_gunflashConfig.getUnderflashOffsetY(), g_gunflashConfig.getUnderflashOffsetZ() };
 
 				float additionalOffsetX = 0.0f, additionalOffsetY = 0.0f, additionalOffsetZ = 0.0f;

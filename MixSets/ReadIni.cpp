@@ -605,7 +605,8 @@ void MixSets::ReadIni()
 		Call<0x7469A0>();
 	}
 
-	if (ReadIniBool(ini, &lg, "System", "SkipShutdown")) {
+	G_SkipShutdown = ReadIniBool(ini, &lg, "System", "SkipShutdown");
+	if (G_SkipShutdown) {
 		MakeJMP(0x748E70, 0x748EE6, true); // jump all shutdown
 		MakeJMP(0x8246F3, 0x824701, true);
 		MakeJMP(0x824733, 0x824741, true);

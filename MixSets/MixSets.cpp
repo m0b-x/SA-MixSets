@@ -18,6 +18,7 @@
 #include "CGame.h"
 #include "IMFX/Gunflashes.h"
 #include "FrameEffects.h"
+#include "OmpClientExit.h"
 
 // Other
 #include "..\injector\assembly.hpp"
@@ -49,6 +50,10 @@ static void FixRoadSwitchCrash()
 			patch::RedirectCall(address, SwitchOffNodeAndNeighbours_NullFix);
 	}
 }
+
+static struct GameExit {
+	~GameExit() { if (MixSets::G_SkipShutdown) OmpClientExit::Skip(); }
+} gameExit;
 
 class MixSets mixSets;
 

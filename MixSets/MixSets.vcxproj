@@ -131,6 +131,7 @@
     <ClInclude Include="IniReader\IniReader.h" />
     <ClInclude Include="IniReader\ini_parser.hpp" />
     <ClInclude Include="FrameEffects.h" />
+    <ClInclude Include="OmpClientExit.h" />
     <ClInclude Include="Roadsigns.h" />
     <ClInclude Include="MixSets.h" />
     <ClInclude Include="IMFX\WeaponData.h" />

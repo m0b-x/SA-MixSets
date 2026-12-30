@@ -39,7 +39,7 @@ public:
 	static inline bool bEnabled, bReadOldINI, bErrorRename, inSAMP, rpSAMP, dtSAMP, bIMFX, bOLA, bVehFuncs, bIniFailed, bVersionFailed, bOutdatedDesiredLoadedVeh,
 		G_NoDensities, G_NoStencilShadows, G_OpenedHouses, G_TaxiLights, G_ParaLandingFix, G_NoEmergencyMisWanted, G_SCMfixes,
 		G_NoGarageRadioChange, G_NoStuntReward, G_NoTutorials, G_EnableCensorship, G_HideWeaponsOnVehicle, bReloading, G_NoSamSite, G_LureRancher,
-		G_SmoothAimIK, G_StaticPedShadOnBike, G_TuningChoose2colors, G_NoMinimapOnInteriors, G_BrakeReverseFix;
+		G_SmoothAimIK, G_StaticPedShadOnBike, G_TuningChoose2colors, G_NoMinimapOnInteriors, G_BrakeReverseFix, G_SkipShutdown;
 
 	static inline int G_FPSlimit, G_ProcessPriority, G_FreezeWeather, G_CameraPhotoQuality, G_UseHighPedShadows, G_StreamMemory, G_Anisotropic, G_HowManyMinsInDay;
 

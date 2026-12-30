@@ -31,6 +31,7 @@
     </ClInclude>
     <ClInclude Include="MixSets.h" />
     <ClInclude Include="FrameEffects.h" />
+    <ClInclude Include="OmpClientExit.h" />
     <ClInclude Include="Roadsigns.h" />
     <ClInclude Include="IMFX\BackfireFx.h">
       <Filter>IMFX</Filter>

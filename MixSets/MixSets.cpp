@@ -795,6 +795,14 @@ void MixSets::SetIdlePriority()
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
+// Text before the '#', without the spaces in between
+static string RemoveIniComment(const string& line)
+{
+	string value = line.substr(0, line.find('#'));
+	value.erase(value.find_last_not_of(" \t") + 1);
+	return value;
+}
+
 void MixSets::ReadOldINI(CIniReader ini, fstream* lg, string section, string key)
 {
 	MixSets::bParsePreserveComments = true;
@@ -824,34 +832,21 @@ void MixSets::ReadOldINI(CIniReader ini, fstream* lg, string section, string key
 	MixSets::bParsePreserveComments = false;
 	linb::Config::bParsePreserveComments = false;
 
-	int newIniLineLen = newIniLine.find_first_of(" #");
-	int oldIniLineLen = oldIniLine.find_first_of(" #");
-
-	newIniLine.replace(0, newIniLineLen, oldIniLine, 0, oldIniLineLen);
-
-	int charsRemoved = (oldIniLineLen - newIniLineLen);
-
-	if (charsRemoved < 0)
+	// Old value with the new comment, which stays in its column if there is enough space
+	string line = RemoveIniComment(oldIniLine);
+	size_t comment = newIniLine.find('#');
+	if (comment != string::npos)
 	{
-		while (charsRemoved < 0)
+		size_t newValueLen = RemoveIniComment(newIniLine).length();
+		string spaces = newIniLine.substr(newValueLen, comment - newValueLen);
+		if (spaces.find('\t') == string::npos)
 		{
-			newIniLine.insert(oldIniLineLen, " ");
-			charsRemoved++;
+			spaces.assign(comment > line.length() ? comment - line.length() : 1, ' ');
 		}
-	}
-	else
-	{
-		while (charsRemoved > 0)
-		{
-			if (&newIniLine[oldIniLineLen] == "#") break;
-			newIniLine.replace(oldIniLineLen, 1, "");
-			charsRemoved--;
-		}
+		line += spaces + newIniLine.substr(comment);
 	}
 
-	newIniLine.insert(0, " ");
-
-	ininew.WriteString(section, key, newIniLine, false);
+	ininew.WriteString(section, key, " " + line, false);
 }
 
 inline bool MixSets::FileExists(const std::string& name)

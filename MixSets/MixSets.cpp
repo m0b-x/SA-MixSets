@@ -869,7 +869,6 @@ bool MixSets::ReadIniInt(CIniReader ini, fstream* lg, string section, string key
 bool MixSets::ReadIniBool(CIniReader ini, fstream* lg, string section, string key)
 {
 	if (MixSets::bReadOldINI) ReadOldINI(ini, lg, section, key);
-	//bool b = ini.ReadBoolean(section, key, 0);
 	bool b = ini.ReadInteger(section, key, 0) == 1;
 	if (b == true)
 	{

@@ -13,17 +13,6 @@ If you consider fixing something here, you should also consider fixing there: ht
 
 #include "../MixSets.h"
 
-/*
-#include <Windows.h>
-#include <shlobj.h>
-*/
-/*
-#include <CAnimManager.h>
-#include <CAnimBlendAssociation.h>
-#include <CAnimBlendHierarchy.h>
-#include <CAnimBlock.h>
-#include <CAnimBlendAssocGroup.h>
-*/
 #include "ePedBones.h"
 #include <IMFX\WeaponData.h>
 #include "FxUpdateEvent.h"
@@ -96,7 +85,6 @@ void Gunflashes::Setup(bool sampFix)
 	patch::SetPointer(0x86D744, (sampFix) ? MyProcessUseGunTaskSAMP : MyProcessUseGunTask);
 
 	AddDefaultWeaponData();
-	//ReadSettings();
 
 	WeaponFx::Setup();
 	MuzzleLight::Setup();
@@ -126,24 +114,21 @@ static Muzzle GetMuzzle(CPed* ped, bool leftHand)
 	return { BONE_LEFTWRIST, { offset.x + 0.04f, 0.05f - offset.y, -offset.z } };
 }
 
+// Doesn't compare the weapon info like MyProcessUseGunTask. It differs for SA-MP players
+// with another weapon skill than the local player, they would shoot without a gunflash
 bool __fastcall Gunflashes::MyProcessUseGunTaskSAMP(CTaskSimpleUseGun* task, int, CPed* ped)
 {
-	//disabled for sa-mp
-	//if (task->m_pWeaponInfo == CWeaponInfo::GetWeaponInfo(ped->GetWeapon()->m_eWeaponType, ped->GetWeaponSkill()))
-	{
-		if (task->bRightHand) {
-			bLeftHand = false;
-			CallMethod<0x61EB10>(task, ped, false);
-		}
-		if (task->bLefttHand) {
-			bLeftHand = true;
-			CallMethod<0x61EB10>(task, ped, true);
-			bLeftHand = false;
-		}
-		//*reinterpret_cast<unsigned char *>(&task->m_nFlags) = 0;
-		task->bRightHand = false;
-		task->bLefttHand = false;
+	if (task->bRightHand) {
+		bLeftHand = false;
+		CallMethod<0x61EB10>(task, ped, false);
 	}
+	if (task->bLefttHand) {
+		bLeftHand = true;
+		CallMethod<0x61EB10>(task, ped, true);
+		bLeftHand = false;
+	}
+	task->bRightHand = false;
+	task->bLefttHand = false;
 	return 0;
 }
 
@@ -161,7 +146,6 @@ bool __fastcall Gunflashes::MyProcessUseGunTask(CTaskSimpleUseGun* task, int, CP
 			CallMethod<0x61EB10>(task, ped, true);
 			bLeftHand = false;
 		}
-		//*reinterpret_cast<unsigned char *>(&task->m_nFlags) = 0;
 		task->bRightHand = false;
 		task->bLefttHand = false;
 	}
@@ -223,43 +207,6 @@ void __fastcall Gunflashes::MyTriggerGunflash(Fx_c* fx, int, CEntity* entity, CV
 	}
 	bLeftHand = false;
 }
-
-/* Functions that are useful for debugging
-template<typename T>
-static void WriteToDesktopFile(const T& data, const std::string& dataName = "")
-{
-	TCHAR desktopPath[MAX_PATH];
-	if (SUCCEEDED(SHGetFolderPath(NULL, CSIDL_DESKTOP, NULL, 0, desktopPath)))
-	{
-		std::string filePath = std::string(desktopPath) + "\\debugFile.txt";
-
-		std::ofstream outputFile(filePath.c_str(), std::ios::app);
-		if (outputFile.is_open())
-		{
-			outputFile << dataName << data << "\n";
-
-			outputFile.close();
-		}
-	}
-}
-
-static void DebugPedAnim(CPed* ped)
-{
-	if (ped->m_pRwClump)
-	{
-		unsigned int totalAnims = RpAnimBlendClumpGetNumAssociations(ped->m_pRwClump);
-		if (totalAnims > 0)
-		{
-			CAnimBlendAssociation* association = RpAnimBlendClumpGetFirstAssociation(ped->m_pRwClump);
-			while (association)
-			{
-				WriteToDesktopFile(association->m_pHierarchy->m_hashKey, "Anim Hash ID: ");
-				association = RpAnimBlendGetNextAssociation(association);
-			}
-		}
-	}
-}
-*/
 
 void Gunflashes::CreateGunflashEffects(CPed* ped, bool leftHand) {
 	const float distance = CVector::Distance(ped->GetPosition(), TheCamera.GetPosition());

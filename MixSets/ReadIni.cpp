@@ -414,7 +414,7 @@ void MixSets::ReadIni_BeforeFirstFrame()
 	if (ReadIniInt(ini, &lg, "World", "HowManyMinsInDay", &i)) {
 		i *= 41.666666667f;
 		G_HowManyMinsInDay = i;
-		//WriteMemory<uint32_t>(0xB7015C, i, false); // on MixSets.cpp
+		// 0xB7015C is written every frame in MixSets.cpp
 		WriteMemory<uint32_t>(0x5BA35F, i, true);
 		WriteMemory<uint32_t>(0x53BDEC, i, true);
 	}
@@ -462,9 +462,6 @@ void MixSets::ReadIni_BeforeFirstFrame()
 	}
 
 	if (ReadIniBool(ini, &lg, "New_Additions", "NoRadioText")) {
-
-		//patch::Nop(0x4EB9F4, 5);    //  disable radio scrolling
-
 		MakeNOP(0x4E9F3F, 5, true); // CFont::SetScale(float,float)
 		MakeNOP(0x4E9F4D, 5, true); // CFont::SetAlignment(eFontAlignment)
 		MakeNOP(0x4E9FF1, 5, true); // CFont::PrintString(float,float,uchar *)
@@ -975,11 +972,6 @@ void MixSets::ReadIni()
 	if (ReadIniInt(ini, &lg, "Graphics", "FireLensflare", &i)) {
 		WriteMemory<uint8_t>(0x53B759, i, true);
 	}
-
-	/*if (ReadIniBool(ini, &lg, "Graphics", "FireGroundLight")) {
-		WriteMemory<uint8_t>(0x53B65A, 50, true); // the intensity value doesn't matter, idkw
-		// already included on SilentPatch now
-	}*/
 
 	if (ReadIniBool(ini, &lg, "Graphics", "NoFireCoronas")) {
 		MakeNOP(0x53B688, 10, true);
@@ -1593,15 +1585,6 @@ void MixSets::ReadIni()
 			});
 	}
 
-	/*if (!inSAMP && ReadIniFloat(ini, &lg, "Gameplay", "WeaponRangeMult", &f)) {
-		G_WeaponRangeMult = f;
-		WriteMemory<float*>(0x73B421, &G_WeaponRangeMult, true);
-		G_WeaponRangeMult2 = f * 2.0f;
-		WriteMemory<float*>(0x73B40D, &G_WeaponRangeMult2, true);
-		G_WeaponRangeMult3 = f * 3.0f;
-		WriteMemory<float*>(0x73B41A, &G_WeaponRangeMult3, true);
-	}*/
-
 	if (!inSAMP && ReadIniBool(ini, &lg, "Gameplay", "GetOffJetpackOnAir")) {
 		MakeNOP(0x67E821, 17, true);
 	}
@@ -1952,38 +1935,6 @@ void MixSets::ReadIni()
 			WriteMemory<float>(0x6FD3A5 + 1, f, true);
 			WriteMemory<float>(0x6FD44E + 1, f, true);
 		}
-
-		/*
-		if (ReadIniFloat(ini, &lg, "Densities", "PropCollDist", &f)) {
-			G_PropCollDist_NEG = f * -1.0f;
-			G_PropCollDist_POS = f;
-
-			WriteMemory<float*>(0x41047A + 2, &G_PropCollDist_NEG, true);
-			WriteMemory<float*>(0x41048C + 2, &G_PropCollDist_POS, true);
-			WriteMemory<float*>(0x41049E + 2, &G_PropCollDist_NEG, true);
-			WriteMemory<float*>(0x4104B1 + 2, &G_PropCollDist_POS, true);
-			WriteMemory<float*>(0x4084F5 + 2, &G_PropCollDist_POS, true);
-			WriteMemory<float*>(0x4051BD + 2, &G_PropCollDist_POS, true);
-			WriteMemory<float*>(0x4051EE + 2, &G_PropCollDist_POS, true);
-			WriteMemory<float*>(0x5A2EE3 + 2, &G_PropCollDist_POS, true);
-			WriteMemory<float*>(0x5A2EF0 + 4, &G_PropCollDist_POS, true);
-
-			//WriteMemory<float>(0x858A14, G_PropCollDist_POS, true);
-			//WriteMemory<float>(0x858BA0, G_PropCollDist_NEG, true);
-		}
-
-		if (ReadIniFloat(ini, &lg, "Densities", "PlantDist", &f)) {
-			G_PlantDist = f;
-			WriteMemory<float*>(0x5DC5F7 + 2, &G_PlantDist, true);
-			WriteMemory<float*>(0x5DC64D + 2, &G_PlantDist, true);
-			WriteMemory<float*>(0x5DC695 + 2, &G_PlantDist, true);
-			WriteMemory<float*>(0x5DC6E6 + 2, &G_PlantDist, true);
-		}
-		WriteMemory<float>(0x86BF20, 1000000.0f, true);
-		WriteMemory<float>(0x859AA4, 20000.0f, true);
-		WriteMemory<float>(0x85F074, 500.0f, true);
-		*/
-
 	}
 
 
@@ -2103,15 +2054,6 @@ void MixSets::ReadIni()
 
 		// -- Wanted
 
-		/*if (ReadIniInt(ini, &lg, "Wanted", "RoadBlockVeh_4", &i)) {
-			WriteMemory<uint32_t>(0x461BE7, i, true);
-		}
-		if (ReadIniInt(ini, &lg, "Wanted", "RoadBlockVeh_5", &i)) {
-			WriteMemory<uint32_t>(0x461BCC, i, true);
-		}
-		if (ReadIniInt(ini, &lg, "Wanted", "RoadBlockVeh_6", &i)) {
-			WriteMemory<uint32_t>(0x461BB1, i, true);
-		}*/
 		if (ReadIniInt(ini, &lg, "Wanted", "MaxHydras", &i)) {
 			WriteMemory<uint8_t>(0x6CD91C, i, true);
 		}

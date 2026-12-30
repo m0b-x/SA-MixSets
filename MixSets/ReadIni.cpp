@@ -2141,39 +2141,6 @@ void MixSets::ReadIni()
 		G_FreezeWeather = -1;
 	}
 
-	// -- Post
-
-	if (bReadOldINI) {
-
-		if (numOldCfgNotFound > 0)
-		{
-			if (lang == languages::PT)
-				lg << "\nAviso: " << numOldCfgNotFound << " configurações não foram encontradas no .ini antigo. Verifique acima.\n";
-			else
-				lg << "\nWarning: " << numOldCfgNotFound << " configurations has not found on old ini. Check it above.\n";
-		}
-
-		bErrorRename = false;
-
-		try {
-			char oldIni[] = "MixSets old.ini";
-			char backupIni[] = "MixSets backup.ini";
-			filesystem::rename(PLUGIN_PATH(oldIni), PLUGIN_PATH(backupIni));
-		}
-		catch (std::filesystem::filesystem_error& e) {
-			if (lang == languages::PT)
-			{
-				lg << "\nERRO: Não foi possível renomear o arquivo 'MixSets old.ini'. Provavelmente você está com o jogo instalado na pasta Arquivos de Programas ou o arquivo está em uso.\n";
-				lg << "Mova seu jogo para outra pasta para o melhor funcionamento deste e outros mods. Ou verifique o arquivo, tente de novo, renomei-o ou delete-o manualmente.\n";
-			}
-			else {
-				lg << "\nERROR: Unable to rename 'MixSets old.ini' file. You probably have the game installed in the Program Files folder or the file is in use.\n";
-				lg << "Move your game to another folder for the best working of this and other mods. Or check the file, try again, renamed it, or delete it manually.\n";
-			}
-			lg << "Error message: " << e.what() << "\n";
-			bErrorRename = true;
-		}
-	}
 	// -- Testing Variables (For Developers)
 
 
@@ -2292,6 +2259,39 @@ void MixSets::ReadIni()
 			}
 		}
 
+	}
+
+	// -- End of the import. Options which are read after this can't be imported
+	if (bReadOldINI) {
+
+		if (numOldCfgNotFound > 0)
+		{
+			if (lang == languages::PT)
+				lg << "\nAviso: " << numOldCfgNotFound << " configurações não foram encontradas no .ini antigo. Verifique acima.\n";
+			else
+				lg << "\nWarning: " << numOldCfgNotFound << " configurations has not found on old ini. Check it above.\n";
+		}
+
+		bErrorRename = false;
+
+		try {
+			char oldIni[] = "MixSets old.ini";
+			char backupIni[] = "MixSets backup.ini";
+			filesystem::rename(PLUGIN_PATH(oldIni), PLUGIN_PATH(backupIni));
+		}
+		catch (std::filesystem::filesystem_error& e) {
+			if (lang == languages::PT)
+			{
+				lg << "\nERRO: Não foi possível renomear o arquivo 'MixSets old.ini'. Provavelmente você está com o jogo instalado na pasta Arquivos de Programas ou o arquivo está em uso.\n";
+				lg << "Mova seu jogo para outra pasta para o melhor funcionamento deste e outros mods. Ou verifique o arquivo, tente de novo, renomei-o ou delete-o manualmente.\n";
+			}
+			else {
+				lg << "\nERROR: Unable to rename 'MixSets old.ini' file. You probably have the game installed in the Program Files folder or the file is in use.\n";
+				lg << "Move your game to another folder for the best working of this and other mods. Or check the file, try again, renamed it, or delete it manually.\n";
+			}
+			lg << "Error message: " << e.what() << "\n";
+			bErrorRename = true;
+		}
 	}
 
 	lg.flush();

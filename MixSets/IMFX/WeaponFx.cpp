@@ -27,6 +27,15 @@ namespace {
 	VALIDATE_OFFSET(FxParticle, velocity, 0x1C);
 	VALIDATE_OFFSET(FxParticle, system, 0x28);
 
+	struct FxEmitter {
+		void* vtable;
+		void* blueprint;
+		FxSystem_c* system;
+		bool enabled;
+		float pendingParticles; // Created once it reaches 1, the fraction is kept for the next update
+	};
+	VALIDATE_OFFSET(FxEmitter, pendingParticles, 0x10);
+
 	struct FxInfo {
 		void* vtable;
 		unsigned short type;
@@ -136,6 +145,15 @@ namespace {
 		}
 		return false;
 	}
+
+	// Only lowering the rate would remove the emitters which create a single particle, usually the glow.
+	// n >= 1 particles become n * share + (1 - share), which is still >= 1
+	void ReduceParticles(FxSystem_c* fx, float share) {
+		fx->SetRateMult(fx->m_nRateMult / 1000.0f * share);
+		const int numEmitters = static_cast<const FxSystemBP_c*>(fx->m_pBlueprint)->m_nNumEmitters;
+		for (int i = 0; i < numEmitters; i++)
+			static_cast<FxEmitter*>(fx->m_pPrimsPtrList[i])->pendingParticles = 1.0f - share;
+	}
 }
 
 void WeaponFx::Setup() {
@@ -162,7 +180,7 @@ RwMatrix* WeaponFx::GetBoneMatrix(CPed* ped, int boneId) {
 	return index >= 0 ? &RpHAnimHierarchyGetMatrixArray(hierarchy)[index] : nullptr;
 }
 
-void WeaponFx::Spawn(CPed* ped, int boneId, const char* fxName, const RwV3d& offset, FxSpace space, bool randomRoll, float rateMult) {
+void WeaponFx::Spawn(CPed* ped, int boneId, const char* fxName, const RwV3d& offset, FxSpace space, bool randomRoll, float rateMult, float particleShare) {
 	RwMatrix* bone = GetBoneMatrix(ped, boneId);
 	if (!bone)
 		return;
@@ -192,6 +210,8 @@ void WeaponFx::Spawn(CPed* ped, int boneId, const char* fxName, const RwV3d& off
 	fx->SetLocalParticles(space == FxSpace::Local);
 
 	fx->PlayAndKill();
+	if (particleShare < 1.0f)
+		ReduceParticles(fx, particleShare); // After PlayAndKill, which resets the emitters
 	fx->Update(TheCamera.m_pRwCamera, CTimer::ms_fTimeStep * 0.02f); // Same time step as the game uses
 
 	auto& attached = attachedFxs.emplace_back(AttachedFx{ fx, ped, boneId, space });

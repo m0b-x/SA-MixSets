@@ -26,9 +26,11 @@ If you consider fixing something here, you should also consider fixing there: ht
 */
 #include "ePedBones.h"
 #include <IMFX\WeaponData.h>
+#include "FxUpdateEvent.h"
 #include "WeaponFx.h"
 #include "MuzzleLight.h"
 #include "eWeaponType.h"
+#include <chrono>
 using namespace plugin;
 
 // Constants
@@ -68,6 +70,16 @@ void Gunflashes::UpdateWeaponData(unsigned int weaponID, const char* particle, b
 }
 
 
+static void MeasureFrame()
+{
+	// Not CTimer, its time is scaled and clipped
+	using Clock = std::chrono::steady_clock;
+	static Clock::time_point last = Clock::now();
+	const Clock::time_point now = Clock::now();
+	Gunflashes::limits.OnFrame(std::chrono::duration<float, std::milli>(now - last).count());
+	last = now;
+}
+
 void Gunflashes::Setup(bool sampFix)
 {
 	installed = true;
@@ -88,6 +100,7 @@ void Gunflashes::Setup(bool sampFix)
 
 	WeaponFx::Setup();
 	MuzzleLight::Setup();
+	fxUpdateEvent.before += MeasureFrame;
 	Events::pedRenderEvent.before += ProcessPedRender;
 }
 
@@ -162,6 +175,19 @@ void __fastcall Gunflashes::DoDriveByGunflash(CPed* driver, int, int, bool leftH
 	MyTriggerGunflash(&g_fx, 0, driver, origin, target, true);
 }
 
+// For everything that isn't a ped: vehicles with guns, and scripts which create gunflashes without a shooter
+static bool AllowSmokeOf(const CEntity* shooter) {
+	static const CEntity* lastShooter = nullptr; // Only for comparison, might be deleted already
+	static unsigned int lastSmokeTime = 0;
+
+	if (!shooter || shooter != lastShooter) {
+		lastShooter = shooter;
+		lastSmokeTime = CTimer::m_snTimeInMilliseconds;
+		return true;
+	}
+	return Gunflashes::limits.AllowSmoke(lastSmokeTime, CTimer::m_snTimeInMilliseconds);
+}
+
 void __fastcall Gunflashes::MyTriggerGunflash(Fx_c* fx, int, CEntity* entity, CVector& origin, CVector& target, bool doGunflash) {
 	if (entity && entity->m_nType == ENTITY_TYPE_PED) {
 		CPed* owner = reinterpret_cast<CPed*>(entity);
@@ -187,7 +213,8 @@ void __fastcall Gunflashes::MyTriggerGunflash(Fx_c* fx, int, CEntity* entity, CV
 				gunflashFx->CopyParentMatrix();
 				gunflashFx->PlayAndKill();
 			}
-			FxSystem_c* smokeFx = g_fxMan.CreateFxSystem(const_cast<char*>(DEFAULT_GUNSMOKE_FX), &offset, &fxMat, false);
+			FxSystem_c* smokeFx = AllowSmokeOf(entity)
+				? g_fxMan.CreateFxSystem(const_cast<char*>(DEFAULT_GUNSMOKE_FX), &offset, &fxMat, false) : nullptr;
 			if (smokeFx) {
 				smokeFx->CopyParentMatrix();
 				smokeFx->PlayAndKill();
@@ -243,12 +270,16 @@ void Gunflashes::CreateGunflashEffects(CPed* ped, bool leftHand) {
 	const Muzzle muzzle = GetMuzzle(ped, leftHand);
 
 	const FxSpace flashSpace = localParticleFix ? FxSpace::Local : FxSpace::Carried;
-	WeaponFx::Spawn(ped, muzzle.boneId, weapon.particleName, muzzle.offset, flashSpace, weapon.rotate, MixSets::G_GunflashEmissionMult);
+	WeaponFx::Spawn(ped, muzzle.boneId, weapon.particleName, muzzle.offset, flashSpace, weapon.rotate, MixSets::G_GunflashEmissionMult,
+		limits.GetFlashScale(distance));
 
 	// m_pVehicle is still set after the ped has left it
 	const bool inFastVehicle = ped->bInVehicle && ped->m_pVehicle
 		&& ped->m_pVehicle->m_vecMoveSpeed.Magnitude() >= MAX_VEHICLE_SPEED_FOR_SMOKE;
-	if (weapon.smoke && !inFastVehicle && distance < MAX_SMOKE_DISTANCE)
+	auto& pedExtData = pedExt.Get(ped);
+	unsigned int& lastSmokeTime = leftHand ? pedExtData.leftHandSmokeTime : pedExtData.rightHandSmokeTime;
+	if (weapon.smoke && !inFastVehicle && distance < MAX_SMOKE_DISTANCE
+		&& limits.AllowSmoke(lastSmokeTime, CTimer::m_snTimeInMilliseconds))
 		WeaponFx::Spawn(ped, muzzle.boneId, DEFAULT_GUNSMOKE_FX, muzzle.offset, FxSpace::World, false, -1.0f);
 }
 

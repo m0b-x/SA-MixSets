@@ -34,7 +34,8 @@ public:
 
 	// `offset` is relative to the bone. Has to be called while the ped is being rendered.
 	// `Local` becomes `Carried` for effects which the engine can't draw with local particles.
-	static void Spawn(CPed* ped, int boneId, const char* fxName, const RwV3d& offset, FxSpace space, bool randomRoll, float rateMult);
+	// `particleShare` (0-1) reduces the particles, but keeps at least one of each emitter that would have any.
+	static void Spawn(CPed* ped, int boneId, const char* fxName, const RwV3d& offset, FxSpace space, bool randomRoll, float rateMult, float particleShare = 1.0f);
 
 	// Puts all effects of the ped on the current bone pose. Call when the ped is rendered, before Spawn
 	static void FollowPed(CPed* ped);

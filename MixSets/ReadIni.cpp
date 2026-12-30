@@ -2310,6 +2310,12 @@ void MixSets::ReadIni()
 
 		Gunflashes::localParticleFix = ReadIniBool(ini, &lg, "New_Gunflash_System", "LocalParticleFix");
 
+		auto& limits = Gunflashes::limits;
+		limits = GunflashLimits();
+		if (ReadIniInt(ini, &lg, "New_Gunflash_System", "GunflashOptimize", &i)) limits.mode = static_cast<GunflashOptimize>(std::clamp(i, 0, 2));
+		if (ReadIniInt(ini, &lg, "New_Gunflash_System", "GunflashSmokeInterval", &i)) limits.smokeInterval = (std::max)(i, 0);
+		if (ReadIniFloat(ini, &lg, "New_Gunflash_System", "GunflashOptimizeFPS", &f)) limits.minFps = f;
+
 		// Light of the gunshots
 		auto& light = MuzzleLight::settings;
 		light = MuzzleLightSettings();

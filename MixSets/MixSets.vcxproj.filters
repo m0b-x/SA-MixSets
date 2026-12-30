@@ -39,6 +39,9 @@
     <ClInclude Include="IMFX\FxUpdateEvent.h">
       <Filter>IMFX</Filter>
     </ClInclude>
+    <ClInclude Include="IMFX\GunflashLimits.h">
+      <Filter>IMFX</Filter>
+    </ClInclude>
     <ClInclude Include="IMFX\WeaponFx.h">
       <Filter>IMFX</Filter>
     </ClInclude>

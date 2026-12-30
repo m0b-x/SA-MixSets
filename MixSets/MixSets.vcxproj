@@ -125,6 +125,7 @@
     <ClInclude Include="AnimNameViewer\AnimNameViewer.h" />
     <ClInclude Include="IMFX\BackfireFx.h" />
     <ClInclude Include="IMFX\FxUpdateEvent.h" />
+    <ClInclude Include="IMFX\GunflashLimits.h" />
     <ClInclude Include="IMFX\MuzzleLight.h" />
     <ClInclude Include="IMFX\Gunflashes.h" />
     <ClInclude Include="IniReader\IniReader.h" />

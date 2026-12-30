@@ -39,6 +39,7 @@ There are no automated tests. Runtime behaviour can only be checked in game, usi
 - `MixSets/IMFX/`: gunflash hooks and effects (`Gunflashes`), particles that follow the weapon (`WeaponFx`), light of the shots and its settings (`MuzzleLight`), per-weapon particles (`WeaponData`), backfire flashes drawn by VehFuncs (`BackfireFx`).
   - `WeaponFx` keeps effects on a ped's hand at any frame rate. The comment in `WeaponFx.h` explains the frame order it depends on; read it before changing when effects are created or moved.
   - `RigidPose.h` is the matrix maths for it, without game dependencies.
+  - `GunflashLimits.h` decides what `GunflashOptimize` skips, without game dependencies. Emitters often create a single particle, so lowering only the rate of an effect makes parts of it disappear; see `ReduceParticles` in `WeaponFx.cpp`.
 - `MixSets/FrameEffects.cpp`: effects which the game counts in frames (drunk camera and steering, lightning).
 - `MixSets/Roadsigns.cpp`: text of the road signs (z-fighting with the board, mipmaps).
 - `MixSets/AnimNameViewer/`: on-screen animation name overlay.

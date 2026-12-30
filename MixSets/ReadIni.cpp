@@ -4,6 +4,7 @@
 #include <game_sa\common.h>
 #include "IMFX/Gunflashes.h"
 #include "IMFX/MuzzleLight.h"
+#include "IMFX/BackfireFx.h"
 #include <algorithm>
 #include "CGame.h"
 #include "CGeneral.h"
@@ -2270,6 +2271,9 @@ void MixSets::ReadIni()
 		else
 			Gunflashes::Setup(inSAMP && ReadIniBool(ini, &lg, "New_Gunflash_System", "GunflashFixSAMP"));
 	}
+
+	BackfireFx::enabled = bVehFuncs && ReadIniBool(ini, &lg, "New_Gunflash_System", "BackfireFollowVehicle");
+	if (BackfireFx::enabled) BackfireFx::Setup();
 
 	if (Gunflashes::installed)
 	{

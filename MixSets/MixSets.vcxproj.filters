@@ -9,6 +9,9 @@
     <ClCompile Include="IMFX\WeaponFx.cpp">
       <Filter>IMFX</Filter>
     </ClCompile>
+    <ClCompile Include="IMFX\BackfireFx.cpp">
+      <Filter>IMFX</Filter>
+    </ClCompile>
     <ClCompile Include="IMFX\MuzzleLight.cpp">
       <Filter>IMFX</Filter>
     </ClCompile>
@@ -26,6 +29,12 @@
       <Filter>IMFX</Filter>
     </ClInclude>
     <ClInclude Include="MixSets.h" />
+    <ClInclude Include="IMFX\BackfireFx.h">
+      <Filter>IMFX</Filter>
+    </ClInclude>
+    <ClInclude Include="IMFX\FxUpdateEvent.h">
+      <Filter>IMFX</Filter>
+    </ClInclude>
     <ClInclude Include="IMFX\WeaponFx.h">
       <Filter>IMFX</Filter>
     </ClInclude>

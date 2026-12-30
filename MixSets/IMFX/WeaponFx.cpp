@@ -1,4 +1,5 @@
 #include "WeaponFx.h"
+#include "FxUpdateEvent.h"
 #include "RigidPose.h"
 #include "game_sa\common.h"
 #include "game_sa\CCamera.h"
@@ -45,9 +46,6 @@ namespace {
 
 	std::vector<AttachedFx> attachedFxs;
 
-	// g_fx.Update call in CGame::Process
-	ThiscallEvent<AddressList<0x53C1F0, H_CALL>, PRIORITY_BEFORE, ArgPickNone, void(void*, RwCamera*, float)> fxUpdateEvent;
-
 	// The thing that moves the weapon through the world
 	CEntity* GetCarrier(CPed* ped) {
 		if (ped->bInVehicle && ped->m_pVehicle)
@@ -69,10 +67,8 @@ namespace {
 
 	void MoveTo(AttachedFx& attached, const RwMatrix& pose) {
 		FxSystem_c* fx = attached.fx;
-		if (attached.space == FxSpace::Carried) {
-			PoseChange change = { fx->m_pParentMatrix, &pose };
-			fx->ForAllParticles(MoveParticleCB, &change);
-		}
+		if (attached.space == FxSpace::Carried)
+			WeaponFx::MoveParticles(fx, *fx->m_pParentMatrix, pose);
 		fx->SetMatrix(const_cast<RwMatrix*>(&pose)); // Copies, the effect owns its parent matrix
 		RwMatrixUpdate(fx->m_pParentMatrix);
 	}
@@ -147,6 +143,11 @@ void WeaponFx::Setup() {
 	fxUpdateEvent.after += AfterFxUpdate;
 	Events::pedDtorEvent.before += DetachPed;
 	Events::restartGameEvent.before += [] { attachedFxs.clear(); }; // Destroys all effects outside of the update
+}
+
+unsigned int WeaponFx::MoveParticles(FxSystem_c* fx, const RwMatrix& from, const RwMatrix& to) {
+	PoseChange change = { &from, &to };
+	return fx->ForAllParticles(MoveParticleCB, &change);
 }
 
 RwMatrix* WeaponFx::GetBoneMatrix(CPed* ped, int boneId) {

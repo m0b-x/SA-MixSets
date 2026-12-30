@@ -38,4 +38,8 @@ public:
 
 	// Puts all effects of the ped on the current bone pose. Call when the ped is rendered, before Spawn
 	static void FollowPed(CPed* ped);
+
+	// Moves the existing particles of the effect rigidly, as if they were attached to something that went `from` -> `to`.
+	// Returns how many it has
+	static unsigned int MoveParticles(FxSystem_c* fx, const RwMatrix& from, const RwMatrix& to);
 };

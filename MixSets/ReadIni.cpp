@@ -871,7 +871,7 @@ void MixSets::ReadIni()
 	if (ReadIniFloat(ini, &lg, "Graphics", "TireEff_DustUpForce", &f)) {
 		G_TireEff_DustUpForce = f;
 		WriteMemory<float*>(0x004A0868 + 2, &G_TireEff_DustUpForce, true);
-		WriteMemory<float*>(0x004A0C18 + 2, &G_TireEff_DustSize, true);
+		WriteMemory<float*>(0x004A0C18 + 2, &G_TireEff_DustUpForce, true);
 	}
 
 	if (ReadIniFloat(ini, &lg, "Graphics", "PlaneSmokeLife", &f)) {

@@ -20,7 +20,6 @@
     <ClCompile Include="AnimNameViewer\AnimNameViewer.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="ReadIni.h" />
     <ClInclude Include="IniReader\ini_parser.hpp">
       <Filter>IniReader</Filter>
     </ClInclude>

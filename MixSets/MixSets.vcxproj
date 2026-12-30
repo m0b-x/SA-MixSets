@@ -133,7 +133,6 @@
     <ClInclude Include="FrameEffects.h" />
     <ClInclude Include="Roadsigns.h" />
     <ClInclude Include="MixSets.h" />
-    <ClInclude Include="ReadIni.h" />
     <ClInclude Include="IMFX\WeaponData.h" />
     <ClInclude Include="IMFX\WeaponFx.h" />
     <ClInclude Include="IMFX\RigidPose.h" />

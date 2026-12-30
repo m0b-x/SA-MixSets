@@ -17,8 +17,6 @@ public:
 	static inline int G_TestInt1 = 0, G_TestInt2 = 0, G_TestInt3 = 0;
 	static inline float G_TestFloat1 = 0.0f, G_TestFloat2 = 0.0f, G_TestFloat3 = 0.0f;
 
-	static inline const float FIXED_CAMERA_TIMER = 50.0f;
-
 	static inline bool Read;
 	static inline std::fstream lg;
 
@@ -27,8 +25,6 @@ public:
 
 	static inline bool G_ShowAnimNameViewer = false, G_ReceiveInstantMoney = false, G_StaticCarCamera = false;
 
-	static inline DWORD RETURN_FixMouseStuck;
-	static inline DWORD altRETURN_FixMouseStuck;
 	static inline DWORD ORIGINAL_DrawRadar;
 
 
@@ -40,30 +36,29 @@ public:
 
 
 	static inline int gameVersion;
-	static inline bool bEnabled, bReadOldINI, bParsePreserveComments, bErrorRename, inSAMP, rpSAMP, dtSAMP, bIMFX, bIMFXgunflash, bGunFuncs, bOLA, bVehFuncs, bIniFailed, bVersionFailed, bOutdatedDesiredLoadedVeh,
-		G_NoDensities, G_FixBicycleImpact, G_NoStencilShadows, G_OpenedHouses, G_TaxiLights, G_ParaLandingFix, G_NoEmergencyMisWanted, G_SCMfixes,
+	static inline bool bEnabled, bReadOldINI, bErrorRename, inSAMP, rpSAMP, dtSAMP, bIMFX, bOLA, bVehFuncs, bIniFailed, bVersionFailed, bOutdatedDesiredLoadedVeh,
+		G_NoDensities, G_NoStencilShadows, G_OpenedHouses, G_TaxiLights, G_ParaLandingFix, G_NoEmergencyMisWanted, G_SCMfixes,
 		G_NoGarageRadioChange, G_NoStuntReward, G_NoTutorials, G_EnableCensorship, G_HideWeaponsOnVehicle, bReloading, G_NoSamSite, G_LureRancher,
 		G_SmoothAimIK, G_StaticPedShadOnBike, G_TuningChoose2colors, G_NoMinimapOnInteriors, G_BrakeReverseFix;
 
-	static inline int G_i, G_FPSlimit, G_ProcessPriority, G_FreezeWeather, G_CameraPhotoQuality, G_UseHighPedShadows, G_StreamMemory, G_Anisotropic, G_HowManyMinsInDay;
+	static inline int G_FPSlimit, G_ProcessPriority, G_FreezeWeather, G_CameraPhotoQuality, G_UseHighPedShadows, G_StreamMemory, G_Anisotropic, G_HowManyMinsInDay;
 
-	static inline float G_f, G_CullDistNormalComps, G_CullDistBigComps, G_VehLodDist, G_VehDrawDist, G_PedDrawDist, G_VehMultiPassDist, G_GangWaveMinSpawnDist,
+	static inline float G_CullDistNormalComps, G_CullDistBigComps, G_VehLodDist, G_VehDrawDist, G_PedDrawDist, G_VehMultiPassDist, G_GangWaveMinSpawnDist,
 		G_VehBulletDamage, G_VehFireDamage, G_VehExploDamage, G_HeliRotorSpeed, G_PedDensityExt, G_PedDensityInt, G_VehDensity,
 		G_VehDespawnOnScr, G_PedDespawnOnScr, G_PedDespawnOffScr, G_TowelDespawnOffScr, G_TrainSpawnDistance, G_ShadDist_Vehicles,
 		G_ShadDist_Vehicles_Sqr, G_ShadDist_SmallPlanes, G_ShadDist_SmallPlanes_Sqr, G_ShadDist_BigPlanes, G_ShadDist_BigPlanes_Sqr;
 	static inline float G_ShadDist_CarLight, G_ShadDist_CarLight_Sqr, G_ShadDist_CarLight_Mid, G_ShadDist_CarLight_Min, G_ShadDist_CarLight_Scale,
 		G_FootstepsDist, G_PickupsDrawDist, G_CarPedImpact, G_BikePedImpact, Default_BikePedImpact, Default_CarPedImpact,
-		G_HeliSensibility, G_PlaneTrailSegments, G_SkidHeight, G_SunSize, G_RhinoFireRange, G_VehOccupDrawDist,
-		G_VehOccupDrawDist_Boat, G_BrakePower, G_BrakeMin, G_TireEff_DustLife, G_TireEff_DustFreq, G_TireEff_DustSize;
-	static inline float G_TireEff_DustUpForce, G_TireSmk_UpForce, G_PedWeaponDrawDist, G_PedWeaponDrawDist_Final, G_PropCollDist_NEG, G_PropCollDist_POS,
-		G_MediumGrassDistMult, G_FireCoronaSize, G_DistBloodpoolTex, G_RainGroundSplashNum, G_RainGroundSplashArea, G_RainGroundSplashArea_HALF, G_RoadblockSpawnDist,
+		G_HeliSensibility, G_SkidHeight, G_SunSize, G_RhinoFireRange, G_VehOccupDrawDist,
+		G_VehOccupDrawDist_Boat, G_BrakePower, G_BrakeMin, G_TireEff_DustLife, G_TireEff_DustSize;
+	static inline float G_TireEff_DustUpForce, G_TireSmk_UpForce, G_PedWeaponDrawDist, G_PedWeaponDrawDist_Final,
+		G_MediumGrassDistMult, G_FireCoronaSize, G_RainGroundSplashNum, G_RainGroundSplashArea, G_RainGroundSplashArea_HALF, G_RoadblockSpawnDist,
 		G_RoadblockSpawnDist_NEG, G_PedPopulationMult, G_VehPopulationMult, G_FxEmissionRateShare, G_GunflashEmissionMult, G_VehCamHeightOffset,
 		G_ShadowsHeight, G_FxDistanceMult_A, G_FxDistanceMult_B, G_WaveLightingCamHei, G_WaveLightingMult, G_BoatFoamLightingFix, G_NoWavesIfCamHeight, G_VehColorGridSize;
 	static inline float G_DrunkEffectFPS = -1.0f, G_ThunderFrequency = -1.0f, G_LightningFlashLength = -1.0f;
 	static inline bool G_OverrideSoundizeThunder = false;
 	static inline float G_RoadsignTextPull = -1.0f;
 	static inline bool G_RoadsignMipmaps = false;
-	static inline float zero, fTest;
 	static inline float G_WeaponIconScaleFix;
 
 	static inline HMODULE hVehFuncs;
@@ -115,7 +110,6 @@ public:
 	static void ProcessPriority();
 	static void SetIdlePriority();
 	static void ProcessUseHighPedShadows();
-	static inline bool FileExists(const string& name);
 	static void ReadOldINI(CIniReader ini, fstream* lg, string section, string key);
 	static bool ReadIniFloat(CIniReader ini, fstream* lg, string section, string key, float* f);
 	static bool ReadIniInt(CIniReader ini, fstream* lg, string section, string key, int* i);
@@ -135,7 +129,6 @@ public:
 };
 
 void __fastcall PreRender_AddSingleWheelParticles_FixDouble(CVehicle* _this, int a, int wheelState, int a3, float a4, float a5, CColPoint* colPoint, CVector* from, int id, signed int wheelId, int skidMarkType, bool *_bloodState, char a12);
-void __declspec() PedWeaponDrawDist_ASM();
 void __declspec() PedWeaponDrawDist_ASM();
 void __declspec() VehFlipDamage_ASM();
 void __declspec() VehFlipDamage_Player_ASM();

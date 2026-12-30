@@ -17,7 +17,6 @@
 #include "eAnimations.h"
 #include "CEntryExit.h"
 #include "CAnimManager.h"
-#include "ReadIni.h"
 
 using namespace plugin;
 using namespace injector;
@@ -1217,7 +1216,6 @@ void MixSets::ReadIni()
 					float brakeDeceleration = *(float*)(regs.eax + 0x94);
 					brakeDeceleration *= G_BrakePower;
 					if (G_BrakeMin > 0.0 && brakeDeceleration < G_BrakeMin) brakeDeceleration = G_BrakeMin;
-					G_f = brakeDeceleration;
 					asm_fmul(brakeDeceleration);
 				});
 		}

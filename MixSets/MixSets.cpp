@@ -2,7 +2,6 @@
 	MixSets by Junior_Djjr and entire GTA 3D Era community
 */
 #include "MixSets.h"
-#include "ReadIni.h"
 #include "Common.h"
 
 // Game
@@ -64,11 +63,8 @@ MixSets::MixSets()
 
 	numOldCfgNotFound = 0;
 
-	zero = 0.0;
-
 	_flt_2_4 = 2.4f;
 	_flt_1_8 = 1.8f;
-
 
 	strcpy_s(G_NoMoneyZeros_Pos, "$%d");
 	strcpy_s(G_NoMoneyZeros_Neg, "-$%d");
@@ -109,9 +105,7 @@ MixSets::MixSets()
 
 			if (GetModuleHandleA("GunFuncs.asi")) {
 				lg << "GunFuncs = true" << "\n";
-				bGunFuncs = true;
 			}
-			else bGunFuncs = false;
 
 			if (GetModuleHandleA("III.VC.SA.LimitAdjuster.asi")) {
 				lg << "Open Limit Adjuster = true" << "\n";
@@ -805,7 +799,6 @@ static string RemoveIniComment(const string& line)
 
 void MixSets::ReadOldINI(CIniReader ini, fstream* lg, string section, string key)
 {
-	MixSets::bParsePreserveComments = true;
 	linb::Config::bParsePreserveComments = true;
 
 	CIniReader iniold("MixSets old.ini");
@@ -818,7 +811,6 @@ void MixSets::ReadOldINI(CIniReader ini, fstream* lg, string section, string key
 		else
 			*lg << "Warning: " << section << ": " << key << " not found in 'MixSets old.ini'. If isn't new feature, then the name has changed in new version. Check it.\n";
 
-		MixSets::bParsePreserveComments = false;
 		linb::Config::bParsePreserveComments = false;
 
 		MixSets::numOldCfgNotFound++;
@@ -829,7 +821,6 @@ void MixSets::ReadOldINI(CIniReader ini, fstream* lg, string section, string key
 
 	string newIniLine = ininew.ReadString(section, key, "");
 
-	MixSets::bParsePreserveComments = false;
 	linb::Config::bParsePreserveComments = false;
 
 	// Old value with the new comment, which stays in its column if there is enough space
@@ -847,12 +838,6 @@ void MixSets::ReadOldINI(CIniReader ini, fstream* lg, string section, string key
 	}
 
 	ininew.WriteString(section, key, " " + line, false);
-}
-
-inline bool MixSets::FileExists(const std::string& name)
-{
-	struct stat buffer;
-	return (stat(name.c_str(), &buffer) == 0);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////

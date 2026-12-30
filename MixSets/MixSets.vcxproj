@@ -112,7 +112,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="AnimNameViewer\AnimNameViewer.cpp" />
-    <ClCompile Include="IMFX\GunflashConfig.cpp" />
+    <ClCompile Include="IMFX\MuzzleLight.cpp" />
     <ClCompile Include="IMFX\Gunflashes.cpp" />
     <ClCompile Include="IMFX\WeaponFx.cpp" />
     <ClCompile Include="MixSets.cpp" />
@@ -120,7 +120,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="AnimNameViewer\AnimNameViewer.h" />
-    <ClInclude Include="IMFX\GunflashConfig.h" />
+    <ClInclude Include="IMFX\MuzzleLight.h" />
     <ClInclude Include="IMFX\Gunflashes.h" />
     <ClInclude Include="IniReader\IniReader.h" />
     <ClInclude Include="IniReader\ini_parser.hpp" />

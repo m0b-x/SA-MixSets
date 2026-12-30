@@ -40,6 +40,7 @@ namespace {
 		FxSpace space;
 		const CEntity* carrier;  // Only for comparison, might be deleted already
 		RwMatrix poseInCarrier;  // Bone pose relative to the carrier, as of the last render
+		bool alive;              // Only used in AfterFxUpdate
 	};
 
 	std::vector<AttachedFx> attachedFxs;
@@ -96,19 +97,25 @@ namespace {
 		}
 	}
 
-	bool IsAlive(const FxSystem_c* fx) {
-		auto& list = g_fxMan.m_fxSystemList;
-		for (FxSystem_c* it = list.GetHead(); it; it = list.GetNext(it)) {
-			if (it == fx)
-				return true;
-		}
-		return false;
-	}
-
 	// The game destroys finished effects during the update, nothing could reuse their memory yet
 	void AfterFxUpdate() {
+		if (attachedFxs.empty())
+			return;
+
+		// Sorted, to go only once through the list of all effects in the game
+		std::ranges::sort(attachedFxs, {}, &AttachedFx::fx);
+		for (auto& attached : attachedFxs)
+			attached.alive = false;
+
+		auto& list = g_fxMan.m_fxSystemList;
+		for (FxSystem_c* it = list.GetHead(); it; it = list.GetNext(it)) {
+			const auto found = std::ranges::lower_bound(attachedFxs, it, {}, &AttachedFx::fx);
+			if (found != attachedFxs.end() && found->fx == it)
+				found->alive = true;
+		}
+
 		std::erase_if(attachedFxs, [](const AttachedFx& attached) {
-			if (!IsAlive(attached.fx))
+			if (!attached.alive)
 				return true;
 			// Left behind particles don't need the weapon once the emission is over
 			return attached.space == FxSpace::World && attached.fx->m_nPlayStatus != FX_PLAYING;

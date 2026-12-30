@@ -9,7 +9,7 @@
     <ClCompile Include="IMFX\WeaponFx.cpp">
       <Filter>IMFX</Filter>
     </ClCompile>
-    <ClCompile Include="IMFX\GunflashConfig.cpp">
+    <ClCompile Include="IMFX\MuzzleLight.cpp">
       <Filter>IMFX</Filter>
     </ClCompile>
     <ClCompile Include="AnimNameViewer\AnimNameViewer.cpp" />
@@ -36,7 +36,7 @@
       <Filter>IMFX</Filter>
     </ClInclude>
     <ClInclude Include="AnimNameViewer\AnimNameViewer.h" />
-    <ClInclude Include="IMFX\GunflashConfig.h" />
+    <ClInclude Include="IMFX\MuzzleLight.h" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="IniReader">

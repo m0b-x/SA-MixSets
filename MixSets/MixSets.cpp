@@ -189,12 +189,14 @@ MixSets::MixSets()
 					while (playerId <= 1)
 					{
 						CPed* player = FindPlayerPed(playerId);
+						bool& renderWeaponInVehicleLastFrame = playerId == 0
+							? bPlayerRenderWeaponInVehicleLastFrame : bPlayerTwoRenderWeaponInVehicleLastFrame;
 
 						if (player)
 						{
 							if (player->bInVehicle)
 							{
-								bPlayerRenderWeaponInVehicleLastFrame = true;
+								renderWeaponInVehicleLastFrame = true;
 								int camMode = TheCamera.m_aCams[0].m_nMode;
 								CPad* pad = CPad::GetPad(playerId);
 								if (pad->GetLookLeft() || pad->GetLookRight() ||
@@ -210,10 +212,10 @@ MixSets::MixSets()
 							}
 							else
 							{
-								if (bPlayerRenderWeaponInVehicleLastFrame)
+								if (renderWeaponInVehicleLastFrame)
 								{
 									player->m_pPlayerData->m_bRenderWeapon = true;
-									bPlayerRenderWeaponInVehicleLastFrame = false;
+									renderWeaponInVehicleLastFrame = false;
 								}
 							}
 						}
@@ -234,8 +236,6 @@ MixSets::MixSets()
 						injector::WriteMemory<float>(0x8D2E70, 0.3f, false);
 					}
 				}
-
-				if (G_Fix2DGunflash) Gunflashes::ProcessPerFrame();
 
 				if (G_FreezeWeather >= 0 && !inSAMP)
 					CWeather::ForceWeatherNow(G_FreezeWeather);

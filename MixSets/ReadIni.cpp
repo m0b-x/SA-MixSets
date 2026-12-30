@@ -3,6 +3,8 @@
 #include "..\injector\assembly.hpp"
 #include <game_sa\common.h>
 #include "IMFX/Gunflashes.h"
+#include "IMFX/MuzzleLight.h"
+#include <algorithm>
 #include "CGame.h"
 #include "CGeneral.h"
 #include <filesystem>
@@ -2259,66 +2261,40 @@ void MixSets::ReadIni()
 		CWeaponInfo::LoadWeaponData();
 	}
 
-	if (ReadIniBool(ini, &lg, "New_Gunflash_System", "Fix2DGunflash"))
+	const bool fix2DGunflash = ReadIniBool(ini, &lg, "New_Gunflash_System", "Fix2DGunflash");
+	if (fix2DGunflash && !Gunflashes::installed)
 	{
-		G_Fix2DGunflash = true;
-
-		if (!bReloading)
-		{
-			Gunflashes::Setup(
-				inSAMP ? ReadIniBool(ini, &lg, "New_Gunflash_System", "GunflashFixSAMP") : false
-			);
-		}
-		//Read Weapon data 
-
-		if (ReadIniBool(ini, &lg, "New_Gunflash_System", "LocalParticleFix"))
-			Gunflashes::SetLocalParticleFix(true);
+		// IMFX with ENABLE_GUNFLASHES has the same hooks, it starts Fx_c::TriggerGunshot with a jump
+		if (bIMFX && ReadMemory<uint8_t>(0x4A0DE0, true) == 0xE9)
+			lg << "Fix2DGunflash is ignored, IMFX already does it" << "\n";
 		else
-			Gunflashes::SetLocalParticleFix(false);
+			Gunflashes::Setup(inSAMP && ReadIniBool(ini, &lg, "New_Gunflash_System", "GunflashFixSAMP"));
+	}
 
-		std::string particleString;
+	if (Gunflashes::installed)
+	{
+		if (!fix2DGunflash)
+			lg << "Fix2DGunflash can only be disabled by restarting the game" << "\n";
 
-		//Read Underflash Options
+		Gunflashes::localParticleFix = ReadIniBool(ini, &lg, "New_Gunflash_System", "LocalParticleFix");
 
-		if (ReadIniBool(ini, &lg, "UnderFlash", "EnableUnderflash"))
-			Gunflashes::SetGunflashLowerLight(true);
-		else
-			Gunflashes::SetGunflashLowerLight(false);
+		// Light of the gunshots
+		auto& light = MuzzleLight::settings;
+		light = MuzzleLightSettings();
 
-		if (ReadIniInt(ini, &lg, "UnderFlash", "UnderflashR", &i))
-			Gunflashes::SetUnderFlashLightRComponent(i);
+		light.enabled = ReadIniBool(ini, &lg, "UnderFlash", "EnableUnderflash");
+		if (ReadIniInt(ini, &lg, "UnderFlash", "UnderflashR", &i)) light.red = std::clamp(i, 0, 255);
+		if (ReadIniInt(ini, &lg, "UnderFlash", "UnderflashG", &i)) light.green = std::clamp(i, 0, 255);
+		if (ReadIniInt(ini, &lg, "UnderFlash", "UnderflashB", &i)) light.blue = std::clamp(i, 0, 255);
+		if (ReadIniInt(ini, &lg, "UnderFlash", "UnderflashDuration", &i)) light.duration = (std::max)(i, 1);
+		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashForwardOffset", &f)) light.forwardOffset = f;
+		if (ReadIniFloat(ini, &lg, "UnderFlash", "UndeflashLightRange", &f)) light.lightRange = f;
+		if (ReadIniInt(ini, &lg, "UnderFlash", "UnderflashShadowType", &i)) light.groundTexture = i;
+		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashShadowRadius", &f)) light.groundRadius = f;
+		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashShadowAngle", &f)) light.groundAngle = f;
 
-		if (ReadIniInt(ini, &lg, "UnderFlash", "UnderflashG", &i))
-			Gunflashes::SetUnderFlashLightGComponent(i);
-
-		if (ReadIniInt(ini, &lg, "UnderFlash", "UnderflashB", &i))
-			Gunflashes::SetUnderFlashLightBComponent(i);
-
-		if (ReadIniFloat(ini, &lg, "UnderFlash", "UndeflashLightRange", &f))
-			Gunflashes::SetUnderflashLightRange(f);
-
-		if (ReadIniInt(ini, &lg, "UnderFlash", "UnderflashShadowType", &i))
-			Gunflashes::SetUnderflashShadowID(i);
-
-		if (ReadIniInt(ini, &lg, "UnderFlash", "UnderflashShadowIntensity", &i))
-			Gunflashes::SetUnderflashShadowIntensity(i);
-
-		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashShadowRadius", &f))
-			Gunflashes::SetUnderflashShadowRadius(f);
-
-		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashShadowAngle", &f))
-			Gunflashes::SetUnderFlashShadowAngle(f);
-
-		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashOffsetX", &f))
-			Gunflashes::SetUnderflashOffsetX(f);
-
-		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashOffsetY", &f))
-			Gunflashes::SetUnderflashOffsetY(f);
-
-		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashOffsetZ", &f))
-			Gunflashes::SetUnderflashOffsetZ(f);
-
-
+		// Weapons without a line in the ini use the default. Also, they still point to the names which are cleared here
+		Gunflashes::AddDefaultWeaponData();
 		g_weaponNameStore.clear();
 		for (int weaponID : MixSets::FIREARM_WEAPONS_ARRAY) {
 			std::ostringstream weaponStringStream;
@@ -2330,15 +2306,15 @@ void MixSets::ReadIni()
 				std::istringstream iss(iniValue);
 
 				std::string particleName;
-				bool rotate, smoke, underFlash;
+				bool rotate = true, smoke = true, underFlash = true;
 
 				if (!(iss >> particleName)) {
 					particleName = "gunflash";
 				}
-				if (!(iss >> rotate >> smoke >> underFlash)) {
-					rotate = true;
-					smoke = true;
-					underFlash = true;
+				for (bool* flag : { &rotate, &smoke, &underFlash }) {
+					int value;
+					if (!(iss >> value)) break; // The ones which are left out stay enabled
+					*flag = value != 0;
 				}
 
 				// Save the string into our long‑lived container (safety reasons)
@@ -2355,10 +2331,6 @@ void MixSets::ReadIni()
 			}
 		}
 
-	}
-	else
-	{
-		G_Fix2DGunflash = false;
 	}
 
 	lg.flush();

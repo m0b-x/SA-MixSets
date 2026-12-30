@@ -2268,8 +2268,6 @@ void MixSets::ReadIni()
 			Gunflashes::Setup(
 				inSAMP ? ReadIniBool(ini, &lg, "New_Gunflash_System", "GunflashFixSAMP") : false
 			);
-
-			Events::pedRenderEvent.before += Gunflashes::CreateGunflashEffectsForPed;
 		}
 		//Read Weapon data 
 
@@ -2320,30 +2318,6 @@ void MixSets::ReadIni()
 		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashOffsetZ", &f))
 			Gunflashes::SetUnderflashOffsetZ(f);
 
-
-		//Read Offsets&Multipliers Settings
-
-		if (ReadIniFloat(ini, &lg, "Legacy_Particle_Modifiers", "PistolFixOffset", &f))
-			Gunflashes::SetPistolFixOffset(f);
-
-		if (ReadIniFloat(ini, &lg, "Legacy_Particle_Modifiers", "SurfingOffset", &f))
-			Gunflashes::SetSurfingOffsetFactor(f);
-
-		if (ReadIniFloat(ini, &lg, "Legacy_Particle_Modifiers", "FpsFixTimeMult", &f))
-		{
-			Gunflashes::SetFpsFixTimeMult(f);
-		}
-		if (ReadIniBool(ini, &lg, "Legacy_Particle_Modifiers", "FpsOffsetFix"))
-		{
-			Gunflashes::SetFpsFixComputing(true);
-		}
-		else
-		{
-			Gunflashes::SetFpsFixComputing(false);
-		}
-
-		if (ReadIniFloat(ini, &lg, "Legacy_Particle_Modifiers", "SurfingTimeMult", &f))
-			Gunflashes::SetSurfingTimeMult(f);
 
 		g_weaponNameStore.clear();
 		for (int weaponID : MixSets::FIREARM_WEAPONS_ARRAY) {

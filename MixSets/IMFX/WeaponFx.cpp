@@ -1,0 +1,202 @@
+#include "WeaponFx.h"
+#include "RigidPose.h"
+#include "game_sa\common.h"
+#include "game_sa\CCamera.h"
+#include "game_sa\CGeneral.h"
+#include "game_sa\CTimer.h"
+#include "game_sa\CVehicle.h"
+#include "game_sa\FxEmitterBP_c.h"
+#include "game_sa\FxManager_c.h"
+#include <algorithm>
+#include <vector>
+
+using namespace plugin;
+
+namespace {
+	// The SDK only forward declares it
+	struct FxParticle {
+		void* links[2];
+		float totalLife;
+		float currentLife;
+		RwV3d pos;
+		RwV3d velocity;
+		FxSystem_c* system;
+	};
+	VALIDATE_OFFSET(FxParticle, pos, 0x10);
+	VALIDATE_OFFSET(FxParticle, velocity, 0x1C);
+	VALIDATE_OFFSET(FxParticle, system, 0x28);
+
+	struct FxInfo {
+		void* vtable;
+		unsigned short type;
+	};
+	constexpr unsigned short FX_INFO_TRAIL = 0x4010;
+	constexpr unsigned short FX_INFO_DIR = 0x4040;
+
+	struct AttachedFx {
+		FxSystem_c* fx;
+		CPed* ped;
+		int boneId;
+		FxSpace space;
+		const CEntity* carrier;  // Only for comparison, might be deleted already
+		RwMatrix poseInCarrier;  // Bone pose relative to the carrier, as of the last render
+	};
+
+	std::vector<AttachedFx> attachedFxs;
+
+	// g_fx.Update call in CGame::Process
+	ThiscallEvent<AddressList<0x53C1F0, H_CALL>, PRIORITY_BEFORE, ArgPickNone, void(void*, RwCamera*, float)> fxUpdateEvent;
+
+	// The thing that moves the weapon through the world
+	CEntity* GetCarrier(CPed* ped) {
+		if (ped->bInVehicle && ped->m_pVehicle)
+			return ped->m_pVehicle;
+		return ped;
+	}
+
+	struct PoseChange {
+		const RwMatrix* from;
+		const RwMatrix* to;
+	};
+
+	void MoveParticleCB(Particle_c* particle, int, void** data) {
+		auto* prt = reinterpret_cast<FxParticle*>(particle);
+		const auto* change = static_cast<const PoseChange*>(*data);
+		rigid::Store(prt->pos, rigid::PointToWorld(*change->to, rigid::PointToLocal(*change->from, prt->pos)));
+		rigid::Store(prt->velocity, rigid::DirToWorld(*change->to, rigid::DirToLocal(*change->from, prt->velocity)));
+	}
+
+	void MoveTo(AttachedFx& attached, const RwMatrix& pose) {
+		FxSystem_c* fx = attached.fx;
+		if (attached.space == FxSpace::Carried) {
+			PoseChange change = { fx->m_pParentMatrix, &pose };
+			fx->ForAllParticles(MoveParticleCB, &change);
+		}
+		fx->SetMatrix(const_cast<RwMatrix*>(&pose)); // Copies, the effect owns its parent matrix
+		RwMatrixUpdate(fx->m_pParentMatrix);
+	}
+
+	void RememberPose(AttachedFx& attached, const RwMatrix& bone) {
+		CEntity* carrier = GetCarrier(attached.ped);
+		attached.carrier = carrier;
+		attached.poseInCarrier = bone;
+		rigid::PoseToLocal(attached.poseInCarrier, bone, carrier->GetMatrix());
+	}
+
+	// Entities have moved, but bones are still the ones of the last frame
+	void BeforeFxUpdate() {
+		for (auto& attached : attachedFxs) {
+			CEntity* carrier = GetCarrier(attached.ped);
+			if (carrier != attached.carrier)
+				continue; // Entered or left a vehicle, wait for the next bone pose
+
+			RwMatrix pose = attached.poseInCarrier;
+			rigid::PoseToWorld(pose, attached.poseInCarrier, carrier->GetMatrix());
+			MoveTo(attached, pose);
+		}
+	}
+
+	bool IsAlive(const FxSystem_c* fx) {
+		auto& list = g_fxMan.m_fxSystemList;
+		for (FxSystem_c* it = list.GetHead(); it; it = list.GetNext(it)) {
+			if (it == fx)
+				return true;
+		}
+		return false;
+	}
+
+	// The game destroys finished effects during the update, nothing could reuse their memory yet
+	void AfterFxUpdate() {
+		std::erase_if(attachedFxs, [](const AttachedFx& attached) {
+			if (!IsAlive(attached.fx))
+				return true;
+			// Left behind particles don't need the weapon once the emission is over
+			return attached.space == FxSpace::World && attached.fx->m_nPlayStatus != FX_PLAYING;
+		});
+	}
+
+	void DetachPed(CPed* ped) {
+		std::erase_if(attachedFxs, [ped](const AttachedFx& attached) { return attached.ped == ped; });
+	}
+
+	// The engine draws trails and directional sprites straight from particle's position and velocity,
+	// without transforming them if the particle is local
+	bool NeedsWorldSpace(const FxSystem_c* fx) {
+		const auto* blueprint = static_cast<const FxSystemBP_c*>(fx->m_pBlueprint);
+		for (int i = 0; i < blueprint->m_nNumEmitters; i++) {
+			const auto& infos = static_cast<const FxEmitterBP_c*>(blueprint->m_emittersList[i])->m_fxInfoManager;
+			for (unsigned int j = 0; j < infos.m_nNumInfos; j++) {
+				const unsigned short type = static_cast<FxInfo* const*>(infos.m_pInfos)[j]->type;
+				if (type == FX_INFO_TRAIL || type == FX_INFO_DIR)
+					return true;
+			}
+		}
+		return false;
+	}
+}
+
+void WeaponFx::Setup() {
+	fxUpdateEvent.before += BeforeFxUpdate;
+	fxUpdateEvent.after += AfterFxUpdate;
+	Events::pedDtorEvent.before += DetachPed;
+	Events::restartGameEvent.before += [] { attachedFxs.clear(); }; // Destroys all effects outside of the update
+}
+
+RwMatrix* WeaponFx::GetBoneMatrix(CPed* ped, int boneId) {
+	if (!ped->m_pRwObject || ped->m_pRwObject->type != rpCLUMP)
+		return nullptr;
+
+	RpHAnimHierarchy* hierarchy = GetAnimHierarchyFromSkinClump(ped->m_pRwClump);
+	if (!hierarchy)
+		return nullptr;
+
+	const int index = RpHAnimIDGetIndex(hierarchy, boneId);
+	return index >= 0 ? &RpHAnimHierarchyGetMatrixArray(hierarchy)[index] : nullptr;
+}
+
+void WeaponFx::Spawn(CPed* ped, int boneId, const char* fxName, const RwV3d& offset, FxSpace space, bool randomRoll, float rateMult) {
+	RwMatrix* bone = GetBoneMatrix(ped, boneId);
+	if (!bone)
+		return;
+
+	// Neither the name nor the position are modified by the game
+	RwV3d position = offset;
+	FxSystem_c* fx = g_fxMan.CreateFxSystem(const_cast<char*>(fxName), &position, bone, true);
+	if (!fx)
+		return;
+
+	// Bones are freed together with the ped's model, which can happen while the effect is still playing
+	fx->CopyParentMatrix();
+	RwMatrixUpdate(fx->m_pParentMatrix);
+
+	// Effects shoot along Y, weapons along X
+	static RwV3d axisY = { 0.0f, 1.0f, 0.0f };
+	static RwV3d axisZ = { 0.0f, 0.0f, 1.0f };
+	RwMatrixRotate(&fx->m_localMatrix, &axisZ, -90.0f, rwCOMBINEPRECONCAT);
+	if (randomRoll)
+		RwMatrixRotate(&fx->m_localMatrix, &axisY, CGeneral::GetRandomNumberInRange(0.0f, 360.0f), rwCOMBINEPRECONCAT);
+
+	if (rateMult > -1.0f)
+		fx->SetRateMult(rateMult);
+
+	if (space == FxSpace::Local && NeedsWorldSpace(fx))
+		space = FxSpace::Carried;
+	fx->SetLocalParticles(space == FxSpace::Local);
+
+	fx->PlayAndKill();
+	fx->Update(TheCamera.m_pRwCamera, CTimer::ms_fTimeStep * 0.02f); // Same time step as the game uses
+
+	auto& attached = attachedFxs.emplace_back(AttachedFx{ fx, ped, boneId, space });
+	RememberPose(attached, *bone);
+}
+
+void WeaponFx::FollowPed(CPed* ped) {
+	for (auto& attached : attachedFxs) {
+		if (attached.ped != ped)
+			continue;
+		if (const RwMatrix* bone = GetBoneMatrix(ped, attached.boneId)) {
+			MoveTo(attached, *bone);
+			RememberPose(attached, *bone);
+		}
+	}
+}

@@ -6,6 +6,9 @@
     <ClCompile Include="IMFX\Gunflashes.cpp">
       <Filter>IMFX</Filter>
     </ClCompile>
+    <ClCompile Include="IMFX\WeaponFx.cpp">
+      <Filter>IMFX</Filter>
+    </ClCompile>
     <ClCompile Include="IMFX\GunflashConfig.cpp">
       <Filter>IMFX</Filter>
     </ClCompile>
@@ -23,6 +26,12 @@
       <Filter>IMFX</Filter>
     </ClInclude>
     <ClInclude Include="MixSets.h" />
+    <ClInclude Include="IMFX\WeaponFx.h">
+      <Filter>IMFX</Filter>
+    </ClInclude>
+    <ClInclude Include="IMFX\RigidPose.h">
+      <Filter>IMFX</Filter>
+    </ClInclude>
     <ClInclude Include="IMFX\WeaponData.h">
       <Filter>IMFX</Filter>
     </ClInclude>

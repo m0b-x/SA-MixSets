@@ -17,11 +17,6 @@ public:
     float         getUnderflashOffsetX()       const noexcept;
     float         getUnderflashOffsetY()       const noexcept;
     float         getUnderflashOffsetZ()       const noexcept;
-    float         getSurfingOffsetFactor()     const noexcept;
-    float         getSurfingTimeMult()         const noexcept;
-    float         getPistolFixOffset()         const noexcept;
-    float         getFpsFixTimeMult()          const noexcept;
-    bool          computeFpsFix()              const noexcept;
     bool          isLocalParticleFixEnabled()  const noexcept;
     bool          isGunflashLowerLightEnabled() const noexcept;
 
@@ -34,11 +29,6 @@ public:
     void setUnderflashLightRange(float range) noexcept;
     void setUnderflashShadow(int id, int intensity, float radius, float angle) noexcept;
     void setUnderflashOffset(float x, float y, float z) noexcept;
-    void setSurfingOffsetFactor(float factor) noexcept;
-    void setSurfingTimeMult(float mult) noexcept;
-    void setPistolFixOffset(float offset) noexcept;
-    void setFpsFixTimeMult(float mult) noexcept;
-    void setComputeFpsFix(bool flag) noexcept;
     void setLocalParticleFix(bool flag) noexcept;
     void setGunflashLowerLight(bool flag) noexcept;
 
@@ -55,11 +45,6 @@ private:
     float      underflashOffsetX_;
     float      underflashOffsetY_;
     float      underflashOffsetZ_;
-    float      surfingOffsetFactor_;
-    float      surfingTimeMult_;
-    float      pistolFixOffset_;
-    float      fpsFixTimeMult_;
-    bool       computeFpsFix_;
     bool       localParticleFix_;
     bool       gunflashLowerLight_;
 

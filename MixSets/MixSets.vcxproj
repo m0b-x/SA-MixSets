@@ -114,6 +114,7 @@
     <ClCompile Include="AnimNameViewer\AnimNameViewer.cpp" />
     <ClCompile Include="IMFX\GunflashConfig.cpp" />
     <ClCompile Include="IMFX\Gunflashes.cpp" />
+    <ClCompile Include="IMFX\WeaponFx.cpp" />
     <ClCompile Include="MixSets.cpp" />
     <ClCompile Include="ReadIni.cpp" />
   </ItemGroup>
@@ -126,6 +127,8 @@
     <ClInclude Include="MixSets.h" />
     <ClInclude Include="ReadIni.h" />
     <ClInclude Include="IMFX\WeaponData.h" />
+    <ClInclude Include="IMFX\WeaponFx.h" />
+    <ClInclude Include="IMFX\RigidPose.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

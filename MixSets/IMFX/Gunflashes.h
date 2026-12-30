@@ -14,20 +14,21 @@ class Gunflashes {
 public:
 	class PedExtension {
 	public:
-		bool bLeftHandGunflashThisFrame;
-		bool bRightHandGunflashThisFrame;
-		bool bInVehicle;
-		RwMatrix* pMats[2];
+		bool bLeftHandGunflashThisFrame = false;
+		bool bRightHandGunflashThisFrame = false;
+		unsigned int underflashEndTime = 0; // CTimer::m_snTimeInMilliseconds
+		int underflashBone = 0;
 
-		PedExtension(CPed*);
-		~PedExtension();
-		void Reset();
+		PedExtension(CPed*) {}
+
+		void ClearShots() {
+			bLeftHandGunflashThisFrame = false;
+			bRightHandGunflashThisFrame = false;
+		}
 	};
 
-	static unsigned int matrixCounter;
 	static plugin::PedExtendedData<PedExtension> pedExt;
 	static bool bLeftHand;
-	static bool bVehicleGunflash;
 
 	// Setup and configuration
 	static void Setup(bool sampFix);
@@ -36,7 +37,8 @@ public:
 
 	// Frame and effects processing
 	static void ProcessPerFrame();
-	static void CreateGunflashEffectsForPed(CPed* ped);
+	static void ProcessPedRender(CPed* ped);
+	static void CreateGunflashEffects(CPed* ped, bool leftHand);
 
 	// Gunflash handling
 	static bool __fastcall MyProcessUseGunTask(CTaskSimpleUseGun* task, int, CPed* ped);
@@ -45,29 +47,7 @@ public:
 	static void __fastcall MyTriggerGunflash(Fx_c* fx, int, CEntity* owner, CVector& origin, CVector& target, bool doGunflash);
 
 	//Underflash Handling
-	static void DrawUnderflash(CPed* ped, RwV3d& newOffset);
-
-	//Temporary, will be deleted
-	static void ProcessGunflashLogicWithoutLocalParticles(
-		CPed* ped,
-		bool isInVehicle,
-		bool isUsingJetpack,
-		bool driverDriveby,
-		CTask* task,
-		eTaskType taskType,
-		bool isInBike,
-		bool isInMoped,
-		bool isDualWeilding,
-		float& particleTimeMult,
-		RwV3d& gunflashOffset,
-		RwV3d& underflashOffset,
-		int& boneIDToAttachTo,
-		bool& attachedToBone,
-		float& additionalOffsetX,
-		float& additionalOffsetY,
-		float& additionalOffsetZ,
-		int handIndex,
-		bool isLeftHand);
+	static void DrawUnderflash(CPed* ped, int handBone);
 
 	// Config Setters
 	static void SetLocalParticleFix(bool value);
@@ -83,10 +63,4 @@ public:
 	static void SetUnderflashOffsetX(float x);
 	static void SetUnderflashOffsetY(float y);
 	static void SetUnderflashOffsetZ(float z);
-	static void SetPistolFixOffset(float f);
-	static void SetSurfingOffsetFactor(float f);
-	static void SetFpsFixTimeMult(float f);
-	static void SetFpsFixComputing(bool b);
-	static void SetSurfingTimeMult(float f);
-
 };

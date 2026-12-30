@@ -12,11 +12,6 @@ GunflashConfig::GunflashConfig()
     , underflashOffsetX_{ 0.0f }
     , underflashOffsetY_{ 1.3f }
     , underflashOffsetZ_{ 1.0f }
-    , surfingOffsetFactor_{ 0.0f }
-    , surfingTimeMult_{ 1.0f }
-    , pistolFixOffset_{ 0.005f }
-    , fpsFixTimeMult_{ 1.0f }
-    , computeFpsFix_{ true }
     , localParticleFix_{ false }
     , gunflashLowerLight_{ false }
     , defaultGunflashFx_{ "gunflash" }
@@ -52,21 +47,6 @@ float GunflashConfig::getUnderflashOffsetY() const noexcept {
 float GunflashConfig::getUnderflashOffsetZ() const noexcept {
     return underflashOffsetZ_;
 }
-float GunflashConfig::getSurfingOffsetFactor() const noexcept {
-    return surfingOffsetFactor_;
-}
-float GunflashConfig::getSurfingTimeMult() const noexcept {
-    return surfingTimeMult_;
-}
-float GunflashConfig::getPistolFixOffset() const noexcept {
-    return pistolFixOffset_;
-}
-float GunflashConfig::getFpsFixTimeMult() const noexcept {
-    return fpsFixTimeMult_;
-}
-bool  GunflashConfig::computeFpsFix() const noexcept {
-    return computeFpsFix_;
-}
 bool  GunflashConfig::isLocalParticleFixEnabled() const noexcept {
     return localParticleFix_;
 }
@@ -99,21 +79,6 @@ void GunflashConfig::setUnderflashOffset(float x, float y, float z) noexcept {
     underflashOffsetX_ = x;
     underflashOffsetY_ = y;
     underflashOffsetZ_ = z;
-}
-void GunflashConfig::setSurfingOffsetFactor(float f) noexcept {
-    surfingOffsetFactor_ = f;
-}
-void GunflashConfig::setSurfingTimeMult(float t) noexcept {
-    surfingTimeMult_ = t;
-}
-void GunflashConfig::setPistolFixOffset(float f) noexcept {
-    pistolFixOffset_ = f;
-}
-void GunflashConfig::setFpsFixTimeMult(float t) noexcept {
-    fpsFixTimeMult_ = t;
-}
-void GunflashConfig::setComputeFpsFix(bool b) noexcept {
-    computeFpsFix_ = b;
 }
 void GunflashConfig::setLocalParticleFix(bool b) noexcept {
     localParticleFix_ = b;

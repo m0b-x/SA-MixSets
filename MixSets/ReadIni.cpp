@@ -2058,17 +2058,12 @@ void MixSets::ReadIni()
 	}
 
 
-	if (ReadIniFloat(ini, &lg, "Interface", "CrosshairSize", &f)) {
-		if (!bReloading)
-		{
-			WriteMemory<float>(0x58E307, G_CrosshairSize, false);
-			WriteMemory<float>(0x58E321, G_CrosshairSize, false);
-		}
-		if (f > 0.0)
-		{
-			G_CrosshairSize = f;
-		}
+	if (ReadIniFloat(ini, &lg, "Interface", "CrosshairSize", &f) && f > 0.0f) {
+		G_CrosshairSize = f;
+		WriteMemory<float*>(0x58E307, &G_CrosshairSize, true);
+		WriteMemory<float*>(0x58E321, &G_CrosshairSize, true);
 	}
+	else G_CrosshairSize = 64.0f;
 
 
 	if (ReadIniBool(ini, &lg, "Interface", "ColorableRadarDisc")) {

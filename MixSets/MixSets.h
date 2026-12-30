@@ -85,7 +85,6 @@ public:
 	static inline char G_NoMoneyZeros_Pos[4];
 	static inline char G_NoMoneyZeros_Neg[5];
 
-	static inline CVehicle* secPlayerVehicle;
 
 	static inline const eWeaponType FIREARM_WEAPONS_ARRAY[14] = {
 		WEAPONTYPE_PISTOL,

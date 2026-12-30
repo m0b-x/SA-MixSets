@@ -69,7 +69,6 @@ MixSets::MixSets()
 	_flt_2_4 = 2.4f;
 	_flt_1_8 = 1.8f;
 
-	secPlayerVehicle = nullptr;
 
 	strcpy_s(G_NoMoneyZeros_Pos, "$%d");
 	strcpy_s(G_NoMoneyZeros_Neg, "-$%d");

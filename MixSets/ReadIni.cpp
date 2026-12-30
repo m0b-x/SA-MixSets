@@ -1486,18 +1486,6 @@ void MixSets::ReadIni()
 	else G_NoStuntReward = false;
 
 	if (ReadIniBool(ini, &lg, "Gameplay", "FixTwoPlayerVehSound")) {
-		injector::MakeInline<0x4F570A, 0x4F570A + 6>([](injector::reg_pack& regs)
-			{
-				*(uint32_t*)(regs.esi + 0xA7) = 0; //mov     [esi+0A7h], bl
-				CVehicle* veh = (CVehicle*)regs.eax;
-				if (veh->m_pDriver == CWorld::Players[1].m_pPed) {
-					secPlayerVehicle = veh;
-				}
-				else {
-					secPlayerVehicle = nullptr;
-				}
-			});
-
 		injector::MakeInline<0x5022A1, 0x5022A1 + 6>([](injector::reg_pack& regs)
 			{
 				CAEVehicleAudioEntity* audioEntity = (CAEVehicleAudioEntity*)regs.ecx;

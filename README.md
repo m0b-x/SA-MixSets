@@ -2,14 +2,13 @@
 
 As you may know, GTA: San Andreas has a default 2D gunflash system. This mod replaces the 2D object with a 3D effect and adds drive-by(shooting while in a vehicle) support.
 
-This release includes improvements and fixes for the gunflash system, in addition to the features found in the regular MixSets version. The latest update adds option to configure internal variables like offsets, time multipliers and surfing speed detection. 
-
-All offset and multipliers can be changed seamlessly by reloading Mixsets (i.e.: typing `sets` in game)
+This release includes improvements and fixes for the gunflash system, in addition to the features found in the regular MixSets version. You can choose the particle of every weapon and adjust the light of the shots, see [Settings](#settings).
 
 The currently changed game features are:
 * Muzzle flashes when onfoot
 * Muzzle flashes when drive-by shooting as a driver 
 * Muzzle flashes when drive-by shooting as a passenger
+* Light around the muzzle and on the ground when shooting
 
 ## Before: 2D Gunflashes
 ![sa-mp-037](https://github.com/m0b-x/SA-MixSets/assets/72597190/5679d15f-4173-477a-9e8e-6a6989f2b89c)
@@ -20,107 +19,72 @@ The currently changed game features are:
 
 [Introduction Video - long](https://www.youtube.com/watch?v=cP7IlqUQ1bU)
 
-[Changing Weapon Moving Offsets - short](https://www.youtube.com/watch?v=wXu1R0vs46I)
-
 [Changing Weapon Particle - short](https://www.youtube.com/watch?v=f3LBxqJXteI)
-
-[Changing Weapon Particle Speed Multiplier - short](https://www.youtube.com/watch?v=3FuMX88LCz8)
-
-
 
 ## For SA-MP Users
 
 Also, the version has been adapted to **SA-MP**. There is no need to reload Mixsets for the gunflashes to appear.
 
 ## **Warning:**
-**Always backup your files before replacing anything! For this case, make a zip out of your Mixsets.asi and Mixsets.ini.**
+**Always backup your files before replacing anything! For this case, make a zip out of your MixSets.asi and MixSets.ini.**
 
 ## Installation Instructions:
 
-0. If you are using IMFX, open `imfx.dat`, then set `ENABLE_GUNFLASHES` to `NO`.
+These instructions are for versions newer than v4.3.8.2. If you have v4.3.8.2, follow the ones on [its release page](https://github.com/m0b-x/SA-MixSets/releases/tag/v4.3.8.2), it uses other settings.
 
-1. Replace your existing `Mixsets.asi` with the one provided in this release.
+1. If you are using IMFX, open `imfx.dat`, then set `ENABLE_GUNFLASHES` to `NO`.
 
-3. In your `Mixsets.ini` file, navigate to the section titled `# Special effects.`. Set `No3DGunflash` and `Fix2DGunflash` options to 1.
+2. Replace your existing `MixSets.asi` with the one provided in this release.
 
-3. In the same `Mixsets.ini`, navigate to the section titled `# Special effects.` and go to it's last variable (`DisplayDialogAnyAR`).
+3. Copy the [settings](#settings) below to the end of your `MixSets.ini`. If it already has one of these sections, replace that section.
 
-4. Add the one of the following settings below the mentioned section:
+4. If you had an older version, you can delete the gunflash settings under `# Special effects`, like `ExperimentalGunFlash`, `OnFootOffset` or `SurfingSpeed`. They aren't used anymore. `No3DGunflash` and `Fix2DGunflash` only work in the new section.
 
-### 60 fps/Unlocked Configuration
-```ini
-#m0b's gunflashes system
-ExperimentalGunFlash = 1		# (0|1) Adds m0b's gunflash fixes, to be used along with No3DGunflash Fix2DGunflash
-#Additional Effects
-GunflashLowerLight 	 = 1 		# (0|1) Adds light and shadow effects under the muzzle flash (Credits go to DK22Pac's GTA IV Lights)
-#Offsets for m0b's gunflashes system
-OnFootOffset 		 = 2.15		# (2.0) Moving offset distance multiplier for firing weapon while on foot (needs ExperimentalGunFlash = 1)
-CarDriverOffset		 = 2.0		# (2.0) Moving offset distance multiplier for firing weapon while driving a car (needs ExperimentalGunFlash = 1)
-CarPassengerOffset	 = 1.15		# (1.15 Moving offset distance multiplier for firing weapon while being in a car passenger seat (needs ExperimentalGunFlash = 1)
-BikeDriverOffset	 = 2.0		# (2.0) Moving offset distance multiplier for firing weapon while driving a bike  (needs ExperimentalGunFlash = 1)		
-BikePassengerOfffset = 1.15		# (1.15) Moving offset distance multiplier for firing weapon while being in a bike passenger seat  (needs ExperimentalGunFlash = 1)
-#Time multipliers for m0b's gunflashes system
-InVehicleTimeMult	 = 1.35     # (1.35) Speed multiplier for gunflash particle when shooting from a vehicle (the higher, the less the particle will last)
-DualWeildingTimeMult = 1.35     # (1.25) Speed multiplier for gunflash particle when moving while shooting with dual weilding weapons (the higher, the less the particle will last)
-SingleWeaponTimeMult = 1.15     # (1.15) Speed multiplier for gunflash particle when moving while shooting with a single weapon that can be dual weilded(the higher, the less the particle will last)
-SurfingSpeed 		 = 0.1      # (0.1) Surfing speed detection (sitting on a moving vehicle), when surfing, the mod will not draw the gunflash partticle
+## Settings
 
-[IMFX_Gunflashes]
-22 = gunflash 1 1 # (gunflash 1 1) particle for firing a pistol, then rotation and smoke
-23 = gunflash 1 1 # (gunflash 1 1) particle for firing a silenced pistol, then rotation and smoke
-24 = gunflash 1 1 # (gunflash 1 1) particle for firing a desert eagle, then rotation and smoke
-25 = gunflash 1 1 # (gunflash 1 1) particle for firing a shotgun, then rotation and smoke
-26 = gunflash 1 1 # (gunflash 1 1) particle for firing a sawn-off shotgun, then rotation and smoke
-27 = gunflash 1 1 # (gunflash 1 1) particle for firing a spas-12, then rotation and smoke
-28 = gunflash 1 1 # (gunflash 1 1) particle for firing a micro-uzi, then rotation and smoke
-29 = gunflash 1 1 # (gunflash 1 1) particle for firing a mp5, then rotation and smoke
-30 = gunflash 1 1 # (gunflash 1 1) particle for firing a ak47, then rotation and smoke
-31 = gunflash 1 1 # (gunflash 1 1) particle for firing a m4 , then rotation and smoke
-32 = gunflash 1 1 # (gunflash 1 1) particle for firing a tec9, then rotation and smoke
-33 = gunflash 1 1 # (gunflash 1 1) particle for firing a country rifle, then rotation and smoke
-34 = gunflash 1 1 # (gunflash 1 1) particle for firing a sniper rifle, then rotation and smoke
-38 = gunflash 1 1 # (gunflash 1 1) particle for firing a minigun, then rotation and smoke
-   ```
+The same settings work at any FPS.
 
-### 30 fps Configuration
+You can change them while the game is running: save `MixSets.ini`, then type `sets` in game (the `ReloadCommand` of your ini). Only `No3DGunflash`, `Fix2DGunflash` and `GunflashFixSAMP` need a restart of the game.
 
 ```ini
-#m0b's gunflashes system
-ExperimentalGunFlash = 1		# (0|1) Adds m0b's gunflash fixes, to be used along with No3DGunflash Fix2DGunflash
-#Additional Effects
-GunflashLowerLight 	 = 1 		# (0|1) Adds light and shadow effects under the muzzle flash (Credits go to DK22Pac's GTA IV Lights)
-#Offsets for m0b's gunflashes system
-OnFootOffset 		 = 1.0		# (1.0) Moving offset distance multiplier for firing weapon while on foot (needs ExperimentalGunFlash = 1)
-CarDriverOffset		 = 1.0		# (1.0) Moving offset distance multiplier for firing weapon while driving a car (needs ExperimentalGunFlash = 1)
-CarPassengerOffset	 = 1.0		# (1.0) Moving offset distance multiplier for firing weapon while being in a car passenger seat (needs ExperimentalGunFlash = 1)
-BikeDriverOffset	 = 1.0		# (1.0) Moving offset distance multiplier for firing weapon while driving a bike  (needs ExperimentalGunFlash = 1)		
-BikePassengerOfffset = 1.0		# (1.0) Moving offset distance multiplier for firing weapon while being in a bike passenger seat  (needs ExperimentalGunFlash = 1)
-#Time multipliers for m0b's gunflashes system
-InVehicleTimeMult	 = 1.0     # (1.0) Speed multiplier for gunflash particle when shooting from a vehicle (the higher, the less the particle will last)
-DualWeildingTimeMult = 1.0     # (1.0) Speed multiplier for gunflash particle when moving while shooting with dual weilding weapons (the higher, the less the particle will last)
-SingleWeaponTimeMult = 1.0     # (1.0) Speed multiplier for gunflash particle when moving while shooting with a single weapon that can be dual weilded(the higher, the less the particle will last)
-SurfingSpeed 		 = 0.3     # (0.1) Surfing speed detection (sitting on a moving vehicle), when surfing, the mod will not draw the gunflash partticle
-#Additional Offset Fixes
-MopedDriverOffsetFix = 2.5		# (2.5) Moving offset fix for mopeds while shooting left
+[New_Gunflash_System]
+No3DGunflash          = 1     # (0|1) Disables the original flash, which is a part of the weapon model
+Fix2DGunflash         = 1     # (0|1) Enables the new gunflashes. Ignored if IMFX has "ENABLE_GUNFLASHES YES"
+GunflashFixSAMP       = 1     # (0|1) In SA-MP, also shows the flash of players with another weapon skill than yours
+LocalParticleFix      = 0     # (0|1) Draws the particles in local space. Works well with new particles, but not with "legacy particles"
+GunflashEmissionMult  = -1    # (1.0) Multiplier for the number of particles. "-1" = original
+GunflashOptimize      = 1     # (0|1|2) Fewer particles, for better FPS with fast weapons. 0 = off, 1 = always, 2 = only when the FPS is below GunflashOptimizeFPS
+GunflashSmokeInterval = 100   # (100) Milliseconds between two smokes of the same hand, for GunflashOptimize. 100 only affects the minigun, 200 also most automatic weapons
+GunflashOptimizeFPS   = 50    # (50) Only for GunflashOptimize = 2. Set it at least 10% below your FPS limit, otherwise it never turns off again
+ReloadWeaponDat       = 1     # (0|1) Also reloads weapon.dat when you reload MixSets
+BackfireFollowVehicle = 1     # (0|1) Keeps the exhaust flash of backfires on the vehicle. Only if you use Soundize and VehFuncs
+
+[UnderFlash]
+EnableUnderflash        = 1     # (0|1) Adds light around the muzzle and on the ground when shooting (Credits go to DK22Pac's GTA IV Lights)
+UnderflashForwardOffset = 0.3   # (0.3) Meters past the muzzle, along the barrel
+UnderflashDuration      = 60    # (60) Milliseconds, the light fades out during this time
+UnderflashR             = 70    # (70) Color, 0-255
+UnderflashG             = 55    # (55)
+UnderflashB             = 22    # (22)
+UndeflashLightRange     = 3.5   # (3.5) Meters, light on peds, vehicles and objects. The name has to be written like this, without the first "r"
+UnderflashShadowType    = 3     # (3|5) Light on the ground. 3 = round, 5 = headlight
+UnderflashShadowRadius  = 2.5   # (2.5) Meters, light on the ground
+UnderflashShadowAngle   = 0.0   # (0.0) Degrees, light on the ground, relative to where the weapon points
 
 [IMFX_Gunflashes]
-22 = gunflash 1 1 # (gunflash 1 1) particle for firing a pistol, then rotation and smoke
-23 = gunflash 1 1 # (gunflash 1 1) particle for firing a silenced pistol, then rotation and smoke
-24 = gunflash 1 1 # (gunflash 1 1) particle for firing a desert eagle, then rotation and smoke
-25 = gunflash 1 1 # (gunflash 1 1) particle for firing a shotgun, then rotation and smoke
-26 = gunflash 1 1 # (gunflash 1 1) particle for firing a sawn-off shotgun, then rotation and smoke
-27 = gunflash 1 1 # (gunflash 1 1) particle for firing a spas-12, then rotation and smoke
-28 = gunflash 1 1 # (gunflash 1 1) particle for firing a micro-uzi, then rotation and smoke
-29 = gunflash 1 1 # (gunflash 1 1) particle for firing a mp5, then rotation and smoke
-30 = gunflash 1 1 # (gunflash 1 1) particle for firing a ak47, then rotation and smoke
-31 = gunflash 1 1 # (gunflash 1 1) particle for firing a m4 , then rotation and smoke
-32 = gunflash 1 1 # (gunflash 1 1) particle for firing a tec9, then rotation and smoke
-33 = gunflash 1 1 # (gunflash 1 1) particle for firing a country rifle, then rotation and smoke
-34 = gunflash 1 1 # (gunflash 1 1) particle for firing a sniper rifle, then rotation and smoke
-38 = gunflash 1 1 # (gunflash 1 1) particle for firing a minigun, then rotation and smoke
-   ```
-
-
-After the addition, your `Mixsets.ini` should look like this:
-
-![image](https://github.com/m0b-x/SA-MixSets/assets/72597190/3c057922-683a-4e73-9678-6e1f7a79cc9a)
+# Weapon ID, particle of effects.fxp, then 1 or 0 for rotation, smoke and light
+22 = gunflash 1 1 1   # Pistol
+23 = gunflash 1 1 1   # Silenced pistol
+24 = gunflash 1 1 1   # Desert Eagle
+25 = gunflash 1 1 1   # Shotgun
+26 = gunflash 1 1 1   # Sawn-off shotgun
+27 = gunflash 1 1 1   # SPAS-12
+28 = gunflash 1 1 1   # Micro Uzi
+29 = gunflash 1 1 1   # MP5
+30 = gunflash 1 1 1   # AK-47
+31 = gunflash 1 1 1   # M4
+32 = gunflash 1 1 1   # TEC-9
+33 = gunflash 1 1 1   # Country rifle
+34 = gunflash 1 1 1   # Sniper rifle
+38 = gunflash 1 1 1   # Minigun
+```

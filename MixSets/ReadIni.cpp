@@ -545,6 +545,22 @@ void MixSets::ReadIni_BeforeFirstFrame()
 	G_RoadsignMipmaps = ReadIniBool(ini, &lg, "New_Additions", "RoadsignMipmaps");
 	Roadsigns::Setup();
 
+	// CPlayerPed::SetRealMoveAnim plays the sprint at 0.7 of its speed if the camera is in fixed mode, which SA-MP uses for
+	// SetPlayerCameraLookAt. Same patch as SprintCamera.cs, they can be used together: only the first one finds the original code
+	static bool fixedCamSprintPatched = false;
+	const bool fixedCamFullSprint = ReadIniBool(ini, &lg, "New_Additions", "FixedCamFullSprint");
+	if (fixedCamFullSprint && !fixedCamSprintPatched) {
+		if (ReadMemory<uint32_t>(0x60B41B, true) == 0x42C70F75) { // jne, and the start of the next instruction
+			WriteMemory<uint8_t>(0x60B41B, 0xEB, true); // jmp
+			fixedCamSprintPatched = true;
+		}
+		else lg << "FixedCamFullSprint is ignored, another mod already changes it" << "\n";
+	}
+	else if (!fixedCamFullSprint && fixedCamSprintPatched) {
+		WriteMemory<uint8_t>(0x60B41B, 0x75, true);
+		fixedCamSprintPatched = false;
+	}
+
 
 	lg.flush();
 }

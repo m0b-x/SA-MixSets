@@ -1,0 +1,60 @@
+# SA MixSets
+
+ASI plugin for GTA San Andreas 1.0 US (x86, C++ with MSVC inline asm). Reads `MixSets.ini` and patches or hooks the game in memory. This fork adds the 3D gunflash system in `MixSets/IMFX/`.
+
+## Paths
+
+| What | Where |
+|---|---|
+| Game (build output goes here) | `%GTA_SA_DIR%` = `D:\Alex\Jocuri\GTA SA\GTA San Andreas - Shader` |
+| Installed mod, its ini and log | `%GTA_SA_DIR%\modloader\_Essentials MixSets\` |
+| plugin-sdk | `%PLUGIN_SDK_DIR%` = `D:\Alex\Jocuri\GTA SA\plugin-sdk-master` |
+| Reversed game source (reference only, not compiled in) | `D:\Alex\Jocuri\GTA SA\gta-reversed-master\source\game_sa` |
+
+`gta-reversed-master\SA-MixSets-master` is an older copy of this project. Do not edit it.
+
+## Build
+
+Visual Studio 18 Insiders, toolset v145. Configurations: `GTASA Release` and `GTASA zDebug`; solution platform `x86`.
+
+The default `OutDir` is the installed mod folder, so a normal build **replaces the installed `MixSets.asi`**, and fails to link while the game is running. For a compile check, override `OutDir` (PowerShell; keep the trailing slash):
+
+```powershell
+$env:CL = '-MP'   # parallel compile
+& 'C:\Program Files\Microsoft Visual Studio\18\Insiders\MSBuild\Current\Bin\MSBuild.exe' MixSets.sln `
+  '/p:Configuration=GTASA Release' /p:Platform=x86 '/p:OutDir=<some dir>/' /m /nologo /v:m
+```
+
+To build both configurations at once, give each its own `IntDir` and `OutDir`. From Git Bash, set `MSYS2_ARG_CONV_EXCL='*'` or the `/p:` switches get rewritten as paths.
+
+Release links `plugin.lib` and Debug links `plugin_d.lib`, both from `%PLUGIN_SDK_DIR%\output\lib`. After updating plugin-sdk, rebuild its `Plugin_SA` project and read its `README_breaking_changes.md`.
+
+There are no automated tests. Runtime behaviour can only be checked in game, using `MixSets.log`.
+
+## Code layout
+
+- `MixSets/MixSets.cpp`: startup, game-version check, event handlers, per-frame logic, naked asm hooks.
+- `MixSets/ReadIni.cpp`: reads every ini option and applies its patches. `ReadIni_BeforeFirstFrame` runs at RenderWare init, `ReadIni` on the first script frame. Both run again on the ini's `ReloadCommand` cheat.
+- `MixSets/MixSets.h`: all shared state, as `static inline` members (`G_*` are ini-driven settings).
+- `MixSets/IMFX/`: gunflash hooks and effects (`Gunflashes`), particles that follow the weapon (`WeaponFx`), light of the shots and its settings (`MuzzleLight`), per-weapon particles (`WeaponData`), backfire flashes drawn by VehFuncs (`BackfireFx`).
+  - `WeaponFx` keeps effects on a ped's hand at any frame rate. The comment in `WeaponFx.h` explains the frame order it depends on; read it before changing when effects are created or moved.
+  - `RigidPose.h` is the matrix maths for it, without game dependencies.
+- `MixSets/FrameEffects.cpp`: effects which the game counts in frames (drunk camera and steering, lightning).
+- `MixSets/Roadsigns.cpp`: text of the road signs (z-fighting with the board, mipmaps).
+- `MixSets/AnimNameViewer/`: on-screen animation name overlay.
+- `MixSets/IniReader/`: third-party ini parser.
+
+A new option normally needs a `G_*` member in `MixSets.h` and a `ReadIni*` call in `ReadIni.cpp`. `-1` means "not set" for int and float options.
+
+## Working with addresses
+
+- Addresses are for the 1.0 US exe (Hoodlum/Compact). To identify one, search for it in the reversed source: `RH_ScopedInstall(Name, 0xADDRESS)` maps addresses to functions.
+- When a hook replaces a game call, call the original address (`plugin::CallMethod<0x...>`) instead of an SDK lookalike. For example, the SDK's `CVector::Normalize` treats zero vectors differently from the game's `0x59C910`.
+- SA-MP is supported: check `inSAMP` before adding anything that changes gameplay.
+
+## Gotchas
+
+- The engine can't draw effects with `FX_INFO_TRAIL` or `FX_INFO_DIR` as local particles (it skips their transform). `WeaponFx::Spawn` detects them and moves world particles instead.
+- `MixSets.cpp` is Latin-1, not UTF-8, and `MixSets.cpp`, `ReadIni.cpp` and the `.vcxproj` use CRLF. Edit them in a way that preserves the bytes.
+- `CFont` reads past the end of a string that has a `~` without a second one. Replace `~` in any text that comes from files before printing it.
+- `RpAnimBlendClumpGetNumAssociations` crashes on a clump without animation data. `RpAnimBlendClumpGetFirstAssociation` returns null for it.

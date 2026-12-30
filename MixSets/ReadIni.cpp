@@ -6,6 +6,7 @@
 #include "IMFX/MuzzleLight.h"
 #include "IMFX/BackfireFx.h"
 #include "FrameEffects.h"
+#include "GamePatch.h"
 #include "Roadsigns.h"
 #include <algorithm>
 #include "CGame.h"
@@ -452,30 +453,17 @@ void MixSets::ReadIni_BeforeFirstFrame()
 		MixSets::G_ShowAnimNameViewer = false;
 	}
 
-	if (ReadIniBool(ini, &lg, "New_Additions", "NoVehicleNameText")) {
-		MakeNOP(0x58FBE9, 5, true); // CHud::DrawVehicleName(void)
-	}
-	else
-	{
-		char originalData[] = { '\xE8', '\xB2', '\xB2', '\xFF', '\xFF' };
-		patch::SetRaw(0x58FBE9, (void*)originalData, sizeof(originalData));
-	}
+	static GamePatch noVehicleNameText("NoVehicleNameText", {
+		GamePatch::NoCall(0x58FBE9), // CHud::DrawVehicleName(void)
+	});
+	noVehicleNameText.Set(ReadIniBool(ini, &lg, "New_Additions", "NoVehicleNameText"));
 
-	if (ReadIniBool(ini, &lg, "New_Additions", "NoRadioText")) {
-		MakeNOP(0x4E9F3F, 5, true); // CFont::SetScale(float,float)
-		MakeNOP(0x4E9F4D, 5, true); // CFont::SetAlignment(eFontAlignment)
-		MakeNOP(0x4E9FF1, 5, true); // CFont::PrintString(float,float,uchar *)
-	}
-	else
-	{
-		char originalData1[] = { '\xE8', '\x3C', '\xF4', '\x22', '\x00' }; // CFont::SetScale
-		char originalData2[] = { '\xE8', '\xBE', '\xF6', '\x22', '\x00' }; // CFont::SetAlignment
-		char originalData3[] = { '\xE8', '\x0A', '\x07', '\x23', '\x00' }; // CFont::PrintString
-
-		patch::SetRaw(0x4E9F3F, (void*)originalData1, sizeof(originalData1));
-		patch::SetRaw(0x4E9F4D, (void*)originalData2, sizeof(originalData2));
-		patch::SetRaw(0x4E9FF1, (void*)originalData3, sizeof(originalData3));
-	}
+	static GamePatch noRadioText("NoRadioText", {
+		GamePatch::NoCall(0x4E9F3F), // CFont::SetScale(float,float)
+		GamePatch::NoCall(0x4E9F4D), // CFont::SetAlignment(eFontAlignment)
+		GamePatch::NoCall(0x4E9FF1), // CFont::PrintString(float,float,uchar *)
+	});
+	noRadioText.Set(ReadIniBool(ini, &lg, "New_Additions", "NoRadioText"));
 
 	if (ReadIniBool(ini, &lg, "New_Additions", "NoPedRain")) {
 
@@ -483,20 +471,11 @@ void MixSets::ReadIni_BeforeFirstFrame()
 			WriteMemory<uint32_t>(0x5E7235, 0x858C34, true);
 	}
 
-	if (ReadIniBool(ini, &lg, "New_Additions", "ClimbOntoVehicles")) {
-		char patchData1[] = { '\xEB' };
-		char patchData2[] = { '\x90', '\x90' };
-
-		patch::SetRaw(0x67DF6E, (void*)patchData1, sizeof(patchData1));
-		patch::SetRaw(0x67E027, (void*)patchData2, sizeof(patchData2));
-	}
-	else {
-		char patchData1[] = { '\x75' };
-		char patchData2[] = { '\x75', '\x1F' };
-
-		patch::SetRaw(0x67DF6E, (void*)patchData1, sizeof(patchData1));
-		patch::SetRaw(0x67E027, (void*)patchData2, sizeof(patchData2));
-	}
+	static GamePatch climbOntoVehicles("ClimbOntoVehicles", {
+		{ 0x67DF6E, { 0x75, 0x44 }, { 0xEB, 0x44 } }, // jnz -> jmp
+		{ 0x67E027, { 0x75, 0x1F }, { 0x90, 0x90 } }, // jnz -> nop
+	});
+	climbOntoVehicles.Set(ReadIniBool(ini, &lg, "New_Additions", "ClimbOntoVehicles"));
 
 	if (ReadIniBool(ini, &lg, "New_Additions", "ReceiveInstantMoney")) {
 
@@ -515,21 +494,10 @@ void MixSets::ReadIni_BeforeFirstFrame()
 		MixSets::G_StaticCarCamera = false;
 	}
 
-	if (ReadIniBool(ini, &lg, "New_Additions", "NoWindBikeAnim")) {
-		char patchData1[] = { '\x90' };
-		char patchData2[] = { '\xE9' };
-
-		patch::SetRaw(0x6B7EB5, (void*)patchData1, sizeof(patchData1));
-		patch::SetRaw(0x6B7EB6, (void*)patchData2, sizeof(patchData2));
-	}
-	else
-	{
-		char patchData1[] = { '\x0F' };
-		char patchData2[] = { '\x85' };
-
-		patch::SetRaw(0x6B7EB5, (void*)patchData1, sizeof(patchData1));
-		patch::SetRaw(0x6B7EB6, (void*)patchData2, sizeof(patchData2));
-	}
+	static GamePatch noWindBikeAnim("NoWindBikeAnim", {
+		{ 0x6B7EB5, { 0x0F, 0x85, 0xB0, 0x00, 0x00, 0x00 }, { 0x90, 0xE9, 0xB0, 0x00, 0x00, 0x00 } }, // jnz -> jmp
+	});
+	noWindBikeAnim.Set(ReadIniBool(ini, &lg, "New_Additions", "NoWindBikeAnim"));
 
 	if (!ReadIniFloat(ini, &lg, "New_Additions", "DrunkEffectFPS", &G_DrunkEffectFPS)) G_DrunkEffectFPS = -1.0f;
 	if (!ReadIniFloat(ini, &lg, "New_Additions", "ThunderFrequency", &G_ThunderFrequency)) G_ThunderFrequency = -1.0f;
@@ -1998,14 +1966,10 @@ void MixSets::ReadIni()
 		MakeNOP(0x58FBBF, 5);
 	}
 
-	if (ReadIniBool(ini, &lg, "Interface", "CrosshairSameSize")) {
-		char patchData[] = { '\x90', '\x90' };
-		patch::SetRaw(0x609D80, (void*)patchData, sizeof(patchData));
-	}
-	else {
-		char patchData[] = { '\x7A', '\x08' };
-		patch::SetRaw(0x609D80, (void*)patchData, sizeof(patchData));
-	}
+	static GamePatch crosshairSameSize("CrosshairSameSize", {
+		{ 0x609D80, { 0x7A, 0x08 }, { 0x90, 0x90 } }, // jp -> nop
+	});
+	crosshairSameSize.Set(ReadIniBool(ini, &lg, "Interface", "CrosshairSameSize"));
 
 
 	if (ReadIniFloat(ini, &lg, "Interface", "CrosshairSize", &f) && f > 0.0f) {

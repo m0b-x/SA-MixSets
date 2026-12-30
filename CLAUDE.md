@@ -41,6 +41,7 @@ There are no automated tests. Runtime behaviour can only be checked in game, usi
   - `RigidPose.h` is the matrix maths for it, without game dependencies.
   - `GunflashLimits.h` decides what `GunflashOptimize` skips, without game dependencies. Emitters often create a single particle, so lowering only the rate of an effect makes parts of it disappear; see `ReduceParticles` in `WeaponFx.cpp`.
 - `MixSets/FrameEffects.cpp`: effects which the game counts in frames (drunk camera and steering, lightning).
+- `MixSets/GamePatch.cpp`: replaces code of the game for an ini option, and undoes it on reload without touching the changes of other mods. Use it for new options instead of `WriteMemory` or `MakeNOP`; most old options don't use it yet.
 - `MixSets/Roadsigns.cpp`: text of the road signs (z-fighting with the board, mipmaps).
 - `MixSets/AnimNameViewer/`: on-screen animation name overlay.
 - `MixSets/IniReader/`: third-party ini parser.

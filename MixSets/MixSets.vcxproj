@@ -121,6 +121,7 @@
     <ClCompile Include="GamePatch.cpp" />
     <ClCompile Include="ProcObjects.cpp" />
     <ClCompile Include="Roadsigns.cpp" />
+    <ClCompile Include="WeaponAnims.cpp" />
     <ClCompile Include="MixSets.cpp" />
     <ClCompile Include="ReadIni.cpp" />
   </ItemGroup>
@@ -139,6 +140,7 @@
     <ClInclude Include="ProcObjects.h" />
     <ClInclude Include="OmpClientExit.h" />
     <ClInclude Include="Roadsigns.h" />
+    <ClInclude Include="WeaponAnims.h" />
     <ClInclude Include="MixSets.h" />
     <ClInclude Include="IMFX\WeaponData.h" />
     <ClInclude Include="IMFX\WeaponFx.h" />

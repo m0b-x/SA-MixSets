@@ -7,6 +7,7 @@
     <ClCompile Include="GamePatch.cpp" />
     <ClCompile Include="ProcObjects.cpp" />
     <ClCompile Include="Roadsigns.cpp" />
+    <ClCompile Include="WeaponAnims.cpp" />
     <ClCompile Include="ReadIni.cpp" />
     <ClCompile Include="IMFX\Gunflashes.cpp">
       <Filter>IMFX</Filter>
@@ -39,6 +40,7 @@
     <ClInclude Include="ProcObjects.h" />
     <ClInclude Include="OmpClientExit.h" />
     <ClInclude Include="Roadsigns.h" />
+    <ClInclude Include="WeaponAnims.h" />
     <ClInclude Include="IMFX\BackfireFx.h">
       <Filter>IMFX</Filter>
     </ClInclude>

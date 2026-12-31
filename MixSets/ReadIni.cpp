@@ -10,6 +10,7 @@
 #include "GamePatch.h"
 #include "ProcObjects.h"
 #include "Roadsigns.h"
+#include "WeaponAnims.h"
 #include <algorithm>
 #include "CGame.h"
 #include "CGeneral.h"
@@ -2151,6 +2152,10 @@ void MixSets::ReadIni()
 	{
 		CWeaponInfo::LoadWeaponData();
 	}
+
+	// After weapon.dat is reloaded, it can need other animations now
+	if (ReadIniBool(ini, &lg, "New_Additions", "LoadWeaponAnims"))
+		WeaponAnims::Load();
 
 	const bool fix2DGunflash = ReadIniBool(ini, &lg, "New_Gunflash_System", "Fix2DGunflash");
 	if (fix2DGunflash && !Gunflashes::installed)

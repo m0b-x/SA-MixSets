@@ -45,6 +45,7 @@ There are no automated tests. Runtime behaviour can only be checked in game, usi
 - `MixSets/AlphaList.cpp`: faster sorting of transparent objects. The original takes four times as long for twice the objects.
 - `MixSets/ProcObjects.cpp`: draw distance of the procedural objects (procobj.dat). The comment in `ProcObjects.h` lists the limits of the game that are in the way.
 - `MixSets/Roadsigns.cpp`: text of the road signs (z-fighting with the board, mipmaps).
+- `MixSets/WeaponAnims.cpp`: loads the animation blocks that `weapon.dat` needs but `default.ide` doesn't load with the weapon model.
 - `MixSets/AnimNameViewer/`: on-screen animation name overlay.
 - `MixSets/IniReader/`: third-party ini parser.
 

@@ -2192,6 +2192,8 @@ void MixSets::ReadIni()
 		if (ReadIniInt(ini, &lg, "UnderFlash", "UnderflashShadowType", &i)) light.groundTexture = i;
 		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashShadowRadius", &f)) light.groundRadius = f;
 		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashShadowAngle", &f)) light.groundAngle = f;
+		light.vehicleGroundCheck = ReadIniBool(ini, &lg, "UnderFlash", "UnderflashVehicleGroundCheck");
+		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashVehicleMaxHeight", &f)) light.vehicleMaxHeight = (std::max)(f, 0.0f);
 
 		// Weapons without a line in the ini use the default. Also, they still point to the names which are cleared here
 		Gunflashes::AddDefaultWeaponData();

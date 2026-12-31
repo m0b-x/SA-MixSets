@@ -5,6 +5,9 @@
 #include "game_sa\CCamera.h"
 #include "game_sa\CPointLights.h"
 #include "game_sa\CTimer.h"
+#include "game_sa\CVehicle.h"
+#include "game_sa\CWaterLevel.h"
+#include "game_sa\CWorld.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -39,6 +42,30 @@ namespace {
 	// CWorld::ProcessPedsAfterPreRender call in Idle
 	CdeclEvent<AddressList<0x53EA03, H_CALL>, PRIORITY_AFTER, ArgPickNone, void()> afterPreRenderEvent;
 
+	// The bounding box is rotated with the vehicle, so wheelies, slopes and vehicles on their roof are still on the ground
+	float GetLowestPoint(const CMatrix& matrix, const CBoundingBox& box) {
+		return matrix.pos.z
+			+ (std::min)(matrix.right.z * box.m_vecMin.x, matrix.right.z * box.m_vecMax.x)
+			+ (std::min)(matrix.up.z * box.m_vecMin.y, matrix.up.z * box.m_vecMax.y)
+			+ (std::min)(matrix.at.z * box.m_vecMin.z, matrix.at.z * box.m_vecMax.z);
+	}
+
+	bool IsCloseToGround(CVehicle* vehicle, float maxHeight) {
+		const CMatrix& matrix = *vehicle->m_matrix;
+		const CVector& pos = matrix.pos;
+		const float lowestGround = GetLowestPoint(matrix, vehicle->GetColModel()->m_boundBox) - maxHeight;
+
+		// Boats have only water below them
+		float waterLevel;
+		if (CWaterLevel::GetWaterLevelNoWaves(pos.x, pos.y, pos.z, &waterLevel) && waterLevel >= lowestGround)
+			return true;
+
+		// With objects, most custom maps of SA-MP consist of them
+		CColPoint colPoint;
+		CEntity* ground = nullptr;
+		return CWorld::ProcessVerticalLine(pos, lowestGround, colPoint, ground, true, false, false, true, true, false, nullptr);
+	}
+
 	void AddVisibleLight(const Shot& shot, float strength) {
 		const auto& cfg = MuzzleLight::settings;
 		const RwMatrix* bone = WeaponFx::GetBoneMatrix(shot.ped, shot.boneId);
@@ -57,6 +84,11 @@ namespace {
 		if (light.distance >= MAX_DISTANCE)
 			return;
 		if (!TheCamera.IsSphereVisible(light.pos, (std::max)({ cfg.lightRange, cfg.groundRadius, GROUND_DEPTH })))
+			return;
+
+		// m_pVehicle is still set after the ped has left it
+		if (cfg.vehicleGroundCheck && shot.ped->bInVehicle && shot.ped->m_pVehicle
+			&& !IsCloseToGround(shot.ped->m_pVehicle, cfg.vehicleMaxHeight))
 			return;
 
 		const float aimLength = std::hypot(bone->right.x, bone->right.y);

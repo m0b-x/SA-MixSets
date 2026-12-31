@@ -70,6 +70,8 @@ UndeflashLightRange     = 3.5   # (3.5) Meters, light on peds, vehicles and obje
 UnderflashShadowType    = 3     # (3|5) Light on the ground. 3 = round, 5 = headlight
 UnderflashShadowRadius  = 2.5   # (2.5) Meters, light on the ground
 UnderflashShadowAngle   = 0.0   # (0.0) Degrees, light on the ground, relative to where the weapon points
+UnderflashVehicleGroundCheck = 1   # (0|1) Shooting from a vehicle: no light when the vehicle is too far above the ground, like a bike in a jump or a helicopter
+UnderflashVehicleMaxHeight   = 1.0 # (1.0) Meters between the lowest point of the vehicle and the ground or water, for UnderflashVehicleGroundCheck
 
 [IMFX_Gunflashes]
 # Weapon ID, particle of effects.fxp, then 1 or 0 for rotation, smoke and light

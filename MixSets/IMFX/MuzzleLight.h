@@ -23,6 +23,8 @@ struct MuzzleLightSettings {
 	int groundTexture = SHADOWTEX_EXPLOSION; // Or SHADOWTEX_HEADLIGHTS, others are dark
 	float groundRadius = 2.5f;
 	float groundAngle = 0.0f;            // Degrees, relative to where the weapon points
+	bool vehicleGroundCheck = false;     // No light from vehicles which are higher than vehicleMaxHeight
+	float vehicleMaxHeight = 1.0f;       // From the lowest point of the vehicle to the ground or water
 };
 
 class MuzzleLight {

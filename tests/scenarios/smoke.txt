@@ -1,0 +1,6 @@
+# Does the test runner itself work?
+place woods
+settle
+lists woods
+shot woods
+measure woods 3

@@ -1,0 +1,52 @@
+# The same objects have to come back, without ProcObjDrawDist. Start it with: -Ini ProcObjDrawDist=-1,ProcObjNaturalPlacement=1
+# Also with ProcObjNaturalPlacement=0 and a density, for example ProcObjGrass=0
+approach flint
+settle
+objects flint
+shot flint
+approach desert
+settle
+objects desert
+
+say after being somewhere else
+approach flint
+settle
+objects flint-again
+same flint flint-again 75
+
+say reload without a change
+ini
+settle
+objects flint-reloaded
+same flint flint-reloaded 75
+
+say a group off and on again, without moving
+ini ProcObjBushes=0
+settle
+objects flint-no-bushes
+differ flint flint-no-bushes
+ini ProcObjBushes=-1
+settle
+objects flint-bushes
+same flint flint-bushes 75
+
+say ProcObjDrawDist on and off again
+ini ProcObjDrawDist=500
+settle
+ini ProcObjDrawDist=-1
+settle
+objects flint-off
+same flint flint-off 75
+
+say savegame. The game itself creates nothing close to the camera, so it comes from further away
+save
+load
+approach flint
+settle
+objects flint-loaded
+same flint flint-loaded 75
+approach desert
+settle
+objects desert-loaded
+same desert desert-loaded 75
+lists end

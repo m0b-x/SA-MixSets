@@ -1,0 +1,69 @@
+// Starts the game with the test runner, and makes sure that it is closed again.
+// Launcher.exe <game folder> <TestRunner.dll> <time limit in seconds> [changes of the ini, see IniFile.h]
+// Exit code: that of the runner (0 = all passed, 1 = a check failed, 3 = crash), 4 = time limit, 5 = the game didn't start
+#include "IniFile.h"
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+
+int main(int argc, char** argv) {
+	if (argc < 4)
+		return 5;
+	const std::string folder = argv[1], dll = argv[2], exe = folder + "\\gta_sa.exe";
+
+	if (argc > 4) {
+		IniFile ini;
+		for (int i = 4; i < argc; ++i) {
+			if (!ini.Change(argv[i])) {
+				printf("the ini has no line for %s\n", argv[i]);
+				return 5;
+			}
+		}
+		ini.Save();
+	}
+
+	// Windows closes the game if this program is closed
+	const HANDLE job = CreateJobObjectA(nullptr, nullptr);
+	JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {};
+	limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK;
+	SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+
+	STARTUPINFOA startup = { sizeof(startup) };
+	PROCESS_INFORMATION game = {};
+	static char arguments[30000];
+	GetEnvironmentVariableA("MIXSETS_TEST_ARGUMENTS", arguments, sizeof(arguments));
+	std::string command = '"' + exe + "\" " + arguments;
+	if (!CreateProcessA(exe.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_SUSPENDED, nullptr, folder.c_str(), &startup, &game)) {
+		printf("can't start the game, error %lu\n", GetLastError());
+		return 5;
+	}
+	AssignProcessToJobObject(job, game.hProcess);
+	AllowSetForegroundWindow(game.dwProcessId);
+	ResumeThread(game.hThread);
+	printf("game started, process %lu\n", game.dwProcessId);
+	fflush(stdout);
+
+	Sleep(2500); // Until the exe has unpacked itself and the mods are loaded
+	void* const path = VirtualAllocEx(game.hProcess, nullptr, dll.size() + 1, MEM_COMMIT, PAGE_READWRITE);
+	WriteProcessMemory(game.hProcess, path, dll.c_str(), dll.size() + 1, nullptr);
+	const auto loadLibrary = reinterpret_cast<LPTHREAD_START_ROUTINE>(GetProcAddress(GetModuleHandleA("kernel32"), "LoadLibraryA"));
+	const HANDLE thread = CreateRemoteThread(game.hProcess, nullptr, 0, loadLibrary, path, 0, nullptr);
+	DWORD module = 0;
+	if (thread) {
+		WaitForSingleObject(thread, 20000);
+		GetExitCodeThread(thread, &module);
+	}
+
+	DWORD result = 5;
+	if (!module)
+		printf("the test runner wasn't loaded\n");
+	else if (WaitForSingleObject(game.hProcess, atoi(argv[3]) * 1000) == WAIT_OBJECT_0)
+		GetExitCodeProcess(game.hProcess, &result);
+	else {
+		printf("time limit\n");
+		result = 4;
+	}
+	TerminateProcess(game.hProcess, result);
+	WaitForSingleObject(game.hProcess, 20000);
+	return int(result);
+}

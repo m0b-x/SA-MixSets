@@ -31,7 +31,13 @@ To build both configurations at once, give each its own `IntDir` and `OutDir`. F
 
 Release links `plugin.lib` and Debug links `plugin_d.lib`, both from `%PLUGIN_SDK_DIR%\output\lib`. After updating plugin-sdk, rebuild its `Plugin_SA` project and read its `README_breaking_changes.md`.
 
-There are no automated tests. Runtime behaviour can only be checked in game, using `MixSets.log`.
+## Tests
+
+- `tests\unit.bat` builds and runs the tests in `tests/unit/`, for the parts without game dependencies. Each `*Test.cpp` is a program of its own.
+- `tests\run.ps1 <scenario> -Ini KEY=VALUE,KEY=VALUE` starts the game without the intro, runs a text file with commands in it (places, settings, savegames, pictures, frame times, comparisons of all procedural objects) and closes it, also after a crash. Everything it changes is restored afterwards. The commands are at the top of `tests/runner/TestRunner.cpp`, the scenarios in `tests/scenarios/`.
+  - `-Asi <file>` tests another build than the installed one. With its `.pdb` next to it, scenarios can also read and change variables of MixSets. Set `LINK=/DEBUG:FULL` for that and delete the `IntDir` first, after a partial build the `.pdb` is incomplete.
+  - `-Without` and `-Only` leave out folders of modloader, without changing its settings.
+- `tests\profile.py` shows which functions of the game, the mods and the driver take the time, from the file of a `profile` command.
 
 ## Code layout
 

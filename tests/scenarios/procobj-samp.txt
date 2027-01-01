@@ -1,0 +1,36 @@
+# In SA-MP, objects with collision have to stay at their original places, whatever the settings are. Needs a .pdb file
+# Start it with: -Ini ProcObjDrawDist=500,ProcObjNaturalPlacement=0,ProcObjGrass=-1
+place flint
+settle
+objects flint
+place desert
+settle
+objects desert
+place mountain
+settle
+objects mountain
+
+set MixSets::inSAMP 1
+ini ProcObjNaturalPlacement=1 ProcObjBushes=0.3 ProcObjRocks=3 ProcObjTrees=0 ProcObjCacti=0
+expect MixSets::inSAMP 1
+settle
+objects mountain-samp
+same mountain mountain-samp 300 solid
+differ mountain mountain-samp
+place desert
+settle
+objects desert-samp
+same desert desert-samp 250 solid
+differ desert desert-samp
+place flint
+settle
+objects flint-samp
+same flint flint-samp 250 solid
+differ flint flint-samp
+
+say single player, with the same settings
+set MixSets::inSAMP 0
+ini
+settle
+objects flint-single
+differ flint flint-single solid

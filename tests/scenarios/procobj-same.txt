@@ -1,0 +1,69 @@
+# The same objects have to come back, with ProcObjDrawDist. Start it with: -Ini ProcObjDrawDist=500,ProcObjNaturalPlacement=1
+# Also with ProcObjNaturalPlacement=0
+place flint
+settle
+objects flint
+shot flint
+place desert
+settle
+objects desert
+place woods
+settle
+objects woods
+
+say after being somewhere else
+place flint
+settle
+objects flint-again
+same flint flint-again 250
+place desert
+settle
+objects desert-again
+same desert desert-again 250
+
+say reload without a change
+ini
+settle
+objects desert-reloaded
+same desert desert-reloaded 250
+
+say a group off and on again
+ini ProcObjBushes=0
+settle
+objects desert-no-bushes
+differ desert desert-no-bushes
+ini ProcObjBushes=-1
+settle
+objects desert-bushes
+same desert desert-bushes 250
+
+say everything off and on again
+place flint
+ini ProcObjDrawDist=-1
+wait 1
+ini ProcObjDrawDist=500
+settle
+objects flint-on
+same flint flint-on 250
+
+say savegame
+save
+place woods
+settle
+load
+place flint
+settle
+objects flint-loaded
+same flint flint-loaded 250
+place woods
+settle
+objects woods-loaded
+same woods woods-loaded 250
+
+say new game
+newgame
+place flint
+settle
+objects flint-new
+same flint flint-new 250
+lists end

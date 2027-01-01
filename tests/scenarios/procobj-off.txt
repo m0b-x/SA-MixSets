@@ -1,0 +1,28 @@
+# Without these options the game has to create the same objects as without MixSets. Start it with:
+# -Ini ProcObjDrawDist=-1,ProcObjNaturalPlacement=0,!ProcObjGrass
+# Then again with -Asi and an older MixSets.asi, and compare the files objects_*.txt of both
+approach flint
+settle
+objects flint anysize
+approach desert
+settle
+objects desert anysize
+approach mountain
+settle
+objects mountain anysize
+
+say everything on and off again
+ini ProcObjDrawDist=500 ProcObjNaturalPlacement=1 ProcObjRocks=2
+settle
+objects mountain-on
+differ mountain mountain-on
+ini ProcObjDrawDist=-1 ProcObjNaturalPlacement=0 !ProcObjRocks
+approach flint
+settle
+objects flint-again anysize
+same flint flint-again 75
+approach desert
+settle
+objects desert-again anysize
+same desert desert-again 75
+lists end

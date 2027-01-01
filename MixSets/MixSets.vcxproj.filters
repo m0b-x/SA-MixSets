@@ -19,6 +19,9 @@
     <ClCompile Include="IMFX\BackfireFx.cpp">
       <Filter>IMFX</Filter>
     </ClCompile>
+    <ClCompile Include="IMFX\BarrelSmoke.cpp">
+      <Filter>IMFX</Filter>
+    </ClCompile>
     <ClCompile Include="IMFX\MuzzleLight.cpp">
       <Filter>IMFX</Filter>
     </ClCompile>
@@ -45,6 +48,15 @@
     <ClInclude Include="Roadsigns.h" />
     <ClInclude Include="WeaponAnims.h" />
     <ClInclude Include="IMFX\BackfireFx.h">
+      <Filter>IMFX</Filter>
+    </ClInclude>
+    <ClInclude Include="IMFX\BarrelHeat.h">
+      <Filter>IMFX</Filter>
+    </ClInclude>
+    <ClInclude Include="IMFX\BarrelSmoke.h">
+      <Filter>IMFX</Filter>
+    </ClInclude>
+    <ClInclude Include="IMFX\ShotLight.h">
       <Filter>IMFX</Filter>
     </ClInclude>
     <ClInclude Include="IMFX\FxUpdateEvent.h">

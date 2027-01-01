@@ -113,6 +113,7 @@
   <ItemGroup>
     <ClCompile Include="AnimNameViewer\AnimNameViewer.cpp" />
     <ClCompile Include="IMFX\BackfireFx.cpp" />
+    <ClCompile Include="IMFX\BarrelSmoke.cpp" />
     <ClCompile Include="IMFX\MuzzleLight.cpp" />
     <ClCompile Include="IMFX\Gunflashes.cpp" />
     <ClCompile Include="IMFX\WeaponFx.cpp" />
@@ -129,6 +130,8 @@
   <ItemGroup>
     <ClInclude Include="AnimNameViewer\AnimNameViewer.h" />
     <ClInclude Include="IMFX\BackfireFx.h" />
+    <ClInclude Include="IMFX\BarrelHeat.h" />
+    <ClInclude Include="IMFX\BarrelSmoke.h" />
     <ClInclude Include="IMFX\FxUpdateEvent.h" />
     <ClInclude Include="IMFX\GunflashLimits.h" />
     <ClInclude Include="IMFX\MuzzleLight.h" />
@@ -148,6 +151,7 @@
     <ClInclude Include="IMFX\WeaponData.h" />
     <ClInclude Include="IMFX\WeaponFx.h" />
     <ClInclude Include="IMFX\RigidPose.h" />
+    <ClInclude Include="IMFX\ShotLight.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

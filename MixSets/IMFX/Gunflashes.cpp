@@ -14,11 +14,12 @@ If you consider fixing something here, you should also consider fixing there: ht
 #include "../MixSets.h"
 
 #include "ePedBones.h"
-#include <IMFX\WeaponData.h>
 #include "FxUpdateEvent.h"
 #include "WeaponFx.h"
 #include "MuzzleLight.h"
+#include "BarrelSmoke.h"
 #include "eWeaponType.h"
+#include <algorithm>
 #include <chrono>
 using namespace plugin;
 
@@ -50,11 +51,11 @@ void Gunflashes::AddDefaultWeaponData()
 }
 
 
-void Gunflashes::UpdateWeaponData(unsigned int weaponID, const char* particle, bool rotate, bool smoke, bool underFlash)
+void Gunflashes::UpdateWeaponData(unsigned int weaponID, const WeaponData& data)
 {
 	if (weaponID < weaponArraySize)
 	{
-		weaponArray[weaponID] = WeaponData(particle, rotate, smoke, underFlash);
+		weaponArray[weaponID] = data;
 	}
 }
 
@@ -180,10 +181,10 @@ void __fastcall Gunflashes::MyTriggerGunflash(Fx_c* fx, int, CEntity* entity, CV
 		// Both hands can fire in the same frame, don't clear the other one
 		(bLeftHand ? pedExtData.leftHandShotFrame : pedExtData.rightHandShotFrame) = CTimer::m_FrameCounter;
 
-		if (GetWeaponData(owner->GetWeapon()->m_eWeaponType).underFlash) {
-			const Muzzle muzzle = GetMuzzle(owner, bLeftHand);
-			MuzzleLight::OnShot(owner, muzzle.boneId, muzzle.offset);
-		}
+		const WeaponData& weapon = GetWeaponData(owner->GetWeapon()->m_eWeaponType);
+		const Muzzle muzzle = GetMuzzle(owner, bLeftHand);
+		MuzzleLight::OnShot(owner, muzzle.boneId, muzzle.offset, weapon.underFlash);
+		BarrelSmoke::OnShot(owner, muzzle.boneId, muzzle.offset, weapon.smoke);
 	}
 	else {
 
@@ -225,13 +226,17 @@ void Gunflashes::CreateGunflashEffects(CPed* ped, bool leftHand) {
 		&& ped->m_pVehicle->m_vecMoveSpeed.Magnitude() >= MAX_VEHICLE_SPEED_FOR_SMOKE;
 	auto& pedExtData = pedExt.Get(ped);
 	unsigned int& lastSmokeTime = leftHand ? pedExtData.leftHandSmokeTime : pedExtData.rightHandSmokeTime;
-	if (weapon.smoke && !inFastVehicle && distance < MAX_SMOKE_DISTANCE
-		&& limits.AllowSmoke(lastSmokeTime, CTimer::m_snTimeInMilliseconds))
-		WeaponFx::Spawn(ped, muzzle.boneId, DEFAULT_GUNSMOKE_FX, muzzle.offset, FxSpace::World, false, -1.0f);
+	if (weapon.smoke > 0.0f && !inFastVehicle && distance < MAX_SMOKE_DISTANCE
+		&& limits.AllowSmoke(lastSmokeTime, CTimer::m_snTimeInMilliseconds)) {
+		// The emitters create one or two particles, a multiplier for them would be too coarse: double is two effects, half is half as opaque
+		for (float amount = weapon.smoke; amount > 0.0f; amount -= 1.0f)
+			WeaponFx::Spawn(ped, muzzle.boneId, DEFAULT_GUNSMOKE_FX, muzzle.offset, FxSpace::World, false, -1.0f, 1.0f, (std::min)(amount, 1.0f));
+	}
 }
 
 void Gunflashes::ProcessPedRender(CPed* ped) {
 	WeaponFx::FollowPed(ped);
+	BarrelSmoke::OnPedRender(ped);
 
 	auto& pedExtData = pedExt.Get(ped);
 	const bool leftHandFired = pedExtData.leftHandShotFrame == CTimer::m_FrameCounter;

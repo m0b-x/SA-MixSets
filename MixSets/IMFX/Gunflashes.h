@@ -9,6 +9,7 @@ If you consider fixing something here, you should also consider fixing there: ht
 #include "game_sa\CPed.h"
 #include "game_sa\CTaskSimpleUseGun.h"
 #include "GunflashLimits.h"
+#include "WeaponData.h"
 
 class Gunflashes {
 public:
@@ -34,7 +35,7 @@ public:
 	// Setup and configuration
 	static void Setup(bool sampFix);
 	static void AddDefaultWeaponData();
-	static void UpdateWeaponData(unsigned int weaponID, const char* particle, bool rotate, bool smoke, bool underFlash);
+	static void UpdateWeaponData(unsigned int weaponID, const WeaponData& data);
 
 	// Frame and effects processing
 	static void ProcessPedRender(CPed* ped);

@@ -22,10 +22,12 @@ namespace {
 		RwV3d pos;
 		RwV3d velocity;
 		FxSystem_c* system;
+		unsigned char red, green, blue, alpha; // Multipliers, 255 = the color of the effect
 	};
 	VALIDATE_OFFSET(FxParticle, pos, 0x10);
 	VALIDATE_OFFSET(FxParticle, velocity, 0x1C);
 	VALIDATE_OFFSET(FxParticle, system, 0x28);
+	VALIDATE_OFFSET(FxParticle, alpha, 0x2F);
 
 	struct FxEmitter {
 		void* vtable;
@@ -48,6 +50,7 @@ namespace {
 		CPed* ped;
 		int boneId;
 		FxSpace space;
+		float opacity;           // Of its new particles
 		const CEntity* carrier;  // Only for comparison, might be deleted already
 		RwMatrix poseInCarrier;  // Bone pose relative to the carrier, as of the last render
 		bool alive;              // Only used in AfterFxUpdate
@@ -72,6 +75,43 @@ namespace {
 		const auto* change = static_cast<const PoseChange*>(*data);
 		rigid::Store(prt->pos, rigid::PointToWorld(*change->to, rigid::PointToLocal(*change->from, prt->pos)));
 		rigid::Store(prt->velocity, rigid::DirToWorld(*change->to, rigid::DirToLocal(*change->from, prt->velocity)));
+	}
+
+	// Only changes new particles, so it can be called as often as needed
+	void SetOpacity(FxParticle* particle, float opacity) {
+		if (particle->alpha == 255)
+			particle->alpha = static_cast<unsigned char>(opacity * 254.0f);
+	}
+
+	void SetOpacityCB(Particle_c* particle, int, void** data) {
+		SetOpacity(reinterpret_cast<FxParticle*>(particle), *static_cast<const float*>(*data));
+	}
+
+	// All effects with the same blueprint share one list of particles, so ForAllParticles would go through it for each effect.
+	// attachedFxs has to be sorted
+	void ApplyOpacities() {
+		static std::vector<const FxSystemBP_c*> blueprints;
+		blueprints.clear();
+		for (const auto& attached : attachedFxs) {
+			const auto* blueprint = static_cast<const FxSystemBP_c*>(attached.fx->m_pBlueprint);
+			if (attached.opacity < 1.0f && std::ranges::find(blueprints, blueprint) == blueprints.end())
+				blueprints.push_back(blueprint);
+		}
+
+		for (const auto* blueprint : blueprints) {
+			for (int i = 0; i < blueprint->m_nNumEmitters; i++) {
+				auto* emitter = static_cast<FxEmitterBP_c*>(blueprint->m_emittersList[i]);
+				if (emitter->field_4 != 0)
+					continue; // The type. Only this one has particles, ForAllParticles checks it too
+				auto& particles = emitter->m_emitterPrts;
+				for (ListItem_c* it = particles.GetHead(); it; it = particles.GetNext(it)) {
+					auto* particle = reinterpret_cast<FxParticle*>(it);
+					const auto found = std::ranges::lower_bound(attachedFxs, particle->system, {}, &AttachedFx::fx);
+					if (found != attachedFxs.end() && found->fx == particle->system && found->opacity < 1.0f)
+						SetOpacity(particle, found->opacity);
+				}
+			}
+		}
 	}
 
 	void MoveTo(AttachedFx& attached, const RwMatrix& pose) {
@@ -119,12 +159,10 @@ namespace {
 				found->alive = true;
 		}
 
-		std::erase_if(attachedFxs, [](const AttachedFx& attached) {
-			if (!attached.alive)
-				return true;
-			// Left behind particles don't need the weapon once the emission is over
-			return attached.space == FxSpace::World && attached.fx->m_nPlayStatus != FX_PLAYING;
-		});
+		std::erase_if(attachedFxs, [](const AttachedFx& attached) { return !attached.alive; });
+		ApplyOpacities();
+		// Left behind particles don't need the weapon once the emission is over
+		std::erase_if(attachedFxs, [](const AttachedFx& attached) { return attached.space == FxSpace::World && attached.fx->m_nPlayStatus != FX_PLAYING; });
 	}
 
 	void DetachPed(CPed* ped) {
@@ -180,7 +218,7 @@ RwMatrix* WeaponFx::GetBoneMatrix(CPed* ped, int boneId) {
 	return index >= 0 ? &RpHAnimHierarchyGetMatrixArray(hierarchy)[index] : nullptr;
 }
 
-void WeaponFx::Spawn(CPed* ped, int boneId, const char* fxName, const RwV3d& offset, FxSpace space, bool randomRoll, float rateMult, float particleShare) {
+void WeaponFx::Spawn(CPed* ped, int boneId, const char* fxName, const RwV3d& offset, FxSpace space, bool randomRoll, float rateMult, float particleShare, float opacity) {
 	RwMatrix* bone = GetBoneMatrix(ped, boneId);
 	if (!bone)
 		return;
@@ -214,8 +252,10 @@ void WeaponFx::Spawn(CPed* ped, int boneId, const char* fxName, const RwV3d& off
 		ReduceParticles(fx, particleShare); // After PlayAndKill, which resets the emitters
 	fx->Update(TheCamera.m_pRwCamera, CTimer::ms_fTimeStep * 0.02f); // Same time step as the game uses
 
-	auto& attached = attachedFxs.emplace_back(AttachedFx{ fx, ped, boneId, space });
+	auto& attached = attachedFxs.emplace_back(AttachedFx{ fx, ped, boneId, space, opacity });
 	RememberPose(attached, *bone);
+	if (opacity < 1.0f)
+		fx->ForAllParticles(SetOpacityCB, &opacity);
 }
 
 void WeaponFx::FollowPed(CPed* ped) {

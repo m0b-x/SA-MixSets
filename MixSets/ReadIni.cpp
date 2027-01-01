@@ -5,6 +5,7 @@
 #include "IMFX/Gunflashes.h"
 #include "IMFX/MuzzleLight.h"
 #include "IMFX/BackfireFx.h"
+#include "IMFX/BarrelSmoke.h"
 #include "AlphaList.h"
 #include "FrameEffects.h"
 #include "GamePatch.h"
@@ -2187,6 +2188,7 @@ void MixSets::ReadIni()
 		if (ReadIniInt(ini, &lg, "New_Gunflash_System", "GunflashOptimize", &i)) limits.mode = static_cast<GunflashOptimize>(std::clamp(i, 0, 2));
 		if (ReadIniInt(ini, &lg, "New_Gunflash_System", "GunflashSmokeInterval", &i)) limits.smokeInterval = (std::max)(i, 0);
 		if (ReadIniFloat(ini, &lg, "New_Gunflash_System", "GunflashOptimizeFPS", &f)) limits.minFps = f;
+		BarrelSmoke::Setup(ReadIniBool(ini, &lg, "New_Gunflash_System", "GunflashBarrelSmoke"));
 
 		// Light of the gunshots
 		auto& light = MuzzleLight::settings;
@@ -2204,6 +2206,8 @@ void MixSets::ReadIni()
 		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashShadowAngle", &f)) light.groundAngle = f;
 		light.vehicleGroundCheck = ReadIniBool(ini, &lg, "UnderFlash", "UnderflashVehicleGroundCheck");
 		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashVehicleMaxHeight", &f)) light.vehicleMaxHeight = (std::max)(f, 0.0f);
+		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashVariation", &f) && f > 0.0f) light.variation = (std::min)(f, 1.0f);
+		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashNightBoost", &f) && f >= 0.0f) light.nightBoost = (std::min)(f, 5.0f);
 
 		// Weapons without a line in the ini use the default. Also, they still point to the names which are cleared here
 		Gunflashes::AddDefaultWeaponData();
@@ -2218,28 +2222,17 @@ void MixSets::ReadIni()
 				std::istringstream iss(iniValue);
 
 				std::string particleName;
-				bool rotate = true, smoke = true, underFlash = true;
-
 				if (!(iss >> particleName)) {
 					particleName = "gunflash";
 				}
-				for (bool* flag : { &rotate, &smoke, &underFlash }) {
-					int value;
-					if (!(iss >> value)) break; // The ones which are left out stay enabled
-					*flag = value != 0;
-				}
+				WeaponData weapon;
+				weapon.ReadColumns(iss);
 
 				// Save the string into our long‑lived container (safety reasons)
 				auto& storedName = g_weaponNameStore[weaponID];
 				storedName = particleName;
-
-				Gunflashes::UpdateWeaponData(
-					weaponID,
-					storedName.c_str(),    
-					rotate,
-					smoke,
-					underFlash
-				);
+				weapon.particleName = storedName.c_str();
+				Gunflashes::UpdateWeaponData(weaponID, weapon);
 			}
 		}
 

@@ -1,8 +1,12 @@
 #include "MuzzleLight.h"
 #include "RigidPose.h"
+#include "ShotLight.h"
 #include "WeaponFx.h"
 #include "game_sa\common.h"
 #include "game_sa\CCamera.h"
+#include "game_sa\CClock.h"
+#include "game_sa\CGame.h"
+#include "game_sa\CGeneral.h"
 #include "game_sa\CPointLights.h"
 #include "game_sa\CTimer.h"
 #include "game_sa\CVehicle.h"
@@ -26,6 +30,7 @@ namespace {
 		CPed* ped;
 		int boneId;
 		RwV3d muzzle; // Relative to the bone
+		float amount; // Changes brightness and size, see ShotLight.h
 		unsigned int time;
 	};
 
@@ -33,7 +38,8 @@ namespace {
 		CVector pos;
 		float aimX, aimY; // Horizontal direction of the weapon
 		float distance;   // To the camera
-		float strength;   // 0-1
+		float brightness; // Times the color
+		float range, groundRadius;
 	};
 
 	std::vector<Shot> shots; // Last one of each ped
@@ -66,8 +72,11 @@ namespace {
 		return CWorld::ProcessVerticalLine(pos, lowestGround, colPoint, ground, true, false, false, true, true, false, nullptr);
 	}
 
-	void AddVisibleLight(const Shot& shot, float strength) {
+	void AddVisibleLight(const Shot& shot, float night, float fade) {
 		const auto& cfg = MuzzleLight::settings;
+		const float amount = ShotLight::AddNight(shot.amount, cfg.nightBoost, night);
+		if (amount <= 0.0f)
+			return;
 		const RwMatrix* bone = WeaponFx::GetBoneMatrix(shot.ped, shot.boneId);
 		if (!bone)
 			return;
@@ -83,7 +92,10 @@ namespace {
 		light.distance = CVector::Distance(light.pos, TheCamera.GetPosition());
 		if (light.distance >= MAX_DISTANCE)
 			return;
-		if (!TheCamera.IsSphereVisible(light.pos, (std::max)({ cfg.lightRange, cfg.groundRadius, GROUND_DEPTH })))
+		const float size = ShotLight::GetSize(amount);
+		light.range = cfg.lightRange * size;
+		light.groundRadius = cfg.groundRadius * size;
+		if (!TheCamera.IsSphereVisible(light.pos, (std::max)({ light.range, light.groundRadius, GROUND_DEPTH })))
 			return;
 
 		// m_pVehicle is still set after the ped has left it
@@ -94,23 +106,24 @@ namespace {
 		const float aimLength = std::hypot(bone->right.x, bone->right.y);
 		light.aimX = aimLength > 0.01f ? bone->right.x / aimLength : 1.0f;
 		light.aimY = aimLength > 0.01f ? bone->right.y / aimLength : 0.0f;
-		light.strength = strength * (std::min)((MAX_DISTANCE - light.distance) / FADE_DISTANCE, 1.0f);
+		light.brightness = ShotLight::LimitBrightness(amount, (std::max)({ cfg.red, cfg.green, cfg.blue }))
+			* fade * (std::min)((MAX_DISTANCE - light.distance) / FADE_DISTANCE, 1.0f);
 		lights.push_back(light);
 	}
 
 	void Place(const Light& light) {
 		const auto& cfg = MuzzleLight::settings;
-		const float red = cfg.red * light.strength;
-		const float green = cfg.green * light.strength;
-		const float blue = cfg.blue * light.strength;
+		const float red = cfg.red * light.brightness;
+		const float green = cfg.green * light.brightness;
+		const float blue = cfg.blue * light.brightness;
 
 		// Colors are 0-1 here
-		CPointLights::AddLight(PLTYPE_POINTLIGHT, light.pos, CVector(0.0f, 0.0f, 0.0f), cfg.lightRange,
+		CPointLights::AddLight(PLTYPE_POINTLIGHT, light.pos, CVector(0.0f, 0.0f, 0.0f), light.range,
 			red / 255.0f, green / 255.0f, blue / 255.0f, 0, false, nullptr);
 
 		const float angle = DegToRad(cfg.groundAngle);
-		const float frontX = (light.aimX * std::cos(angle) - light.aimY * std::sin(angle)) * cfg.groundRadius;
-		const float frontY = (light.aimX * std::sin(angle) + light.aimY * std::cos(angle)) * cfg.groundRadius;
+		const float frontX = (light.aimX * std::cos(angle) - light.aimY * std::sin(angle)) * light.groundRadius;
+		const float frontY = (light.aimX * std::sin(angle) + light.aimY * std::cos(angle)) * light.groundRadius;
 
 		// Additive, so the intensity (alpha) is not used
 		CShadows::StoreShadowToBeRendered(SHADOW_ADDITIVE,
@@ -129,8 +142,9 @@ namespace {
 		std::erase_if(shots, [=](const Shot& shot) { return now - shot.time >= duration; });
 
 		lights.clear();
+		const float night = MuzzleLight::GetNight();
 		for (const auto& shot : shots)
-			AddVisibleLight(shot, 1.0f - static_cast<float>(now - shot.time) / duration);
+			AddVisibleLight(shot, night, 1.0f - static_cast<float>(now - shot.time) / duration);
 
 		if (lights.size() > MAX_LIGHTS) {
 			std::nth_element(lights.begin(), lights.begin() + MAX_LIGHTS, lights.end(),
@@ -146,14 +160,20 @@ namespace {
 	}
 }
 
+float MuzzleLight::GetNight() {
+	return CGame::currArea == 0 ? ShotLight::GetNight(CClock::ms_nGameClockHours, CClock::ms_nGameClockMinutes) : 0.0f;
+}
+
 void MuzzleLight::Setup() {
 	afterPreRenderEvent += PlaceLights;
 	Events::pedDtorEvent.before += ForgetPed;
 }
 
-void MuzzleLight::OnShot(CPed* ped, int boneId, const RwV3d& muzzle) {
-	if (!settings.enabled)
+void MuzzleLight::OnShot(CPed* ped, int boneId, const RwV3d& muzzle, float amount) {
+	if (!settings.enabled || amount <= 0.0f)
 		return;
+	if (settings.variation > 0.0f)
+		amount = ShotLight::GetAmount(amount, settings.variation, CGeneral::GetRandomNumberInRange(-1.0f, 1.0f));
 	ForgetPed(ped);
-	shots.push_back({ ped, boneId, muzzle, CTimer::m_snTimeInMilliseconds });
+	shots.push_back({ ped, boneId, muzzle, amount, CTimer::m_snTimeInMilliseconds });
 }

@@ -25,6 +25,8 @@ struct MuzzleLightSettings {
 	float groundAngle = 0.0f;            // Degrees, relative to where the weapon points
 	bool vehicleGroundCheck = false;     // No light from vehicles which are higher than vehicleMaxHeight
 	float vehicleMaxHeight = 1.0f;       // From the lowest point of the vehicle to the ground or water
+	float variation = 0.0f;              // Of each shot, 0-1
+	float nightBoost = 1.0f;             // Times the normal light, 1 = like at day
 };
 
 class MuzzleLight {
@@ -33,6 +35,9 @@ public:
 
 	static void Setup();
 
-	// `muzzle` is relative to the bone, with the barrel along X
-	static void OnShot(CPed* ped, int boneId, const RwV3d& muzzle);
+	// `muzzle` is relative to the bone, with the barrel along X. `amount` is the light of the weapon, see WeaponData
+	static void OnShot(CPed* ped, int boneId, const RwV3d& muzzle, float amount);
+
+	// 0 = day, 1 = night. The light inside of buildings is the same at night, so there it is always 0
+	static float GetNight();
 };

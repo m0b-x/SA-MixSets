@@ -14,7 +14,7 @@
 //   quality 0-3                         Of the effects, like in the menu. Without this it is the one of the player
 //   mission 0|1                         The game thinks that a mission is running
 //   traffic PEDS CARS                   Times the normal amount. Default: 0 0
-//   gunfight COUNT WEAPON [DISTANCE]    Peds shoot in front of the camera, until "gunfight 0"
+//   gunfight COUNT WEAPON [DISTANCE]    Peds shoot in front of the camera, until "gunfight 0". That also tells how many shots there were
 //   shooter X Y TARGETX TARGETY TARGETZ WEAPON      One more ped that shoots
 //   walker WEAPON [DISTANCE]            One more that shoots while walking from left to right through the picture
 //   driveby WEAPON [SPEED DISTANCE]     A car drives through the picture from left to right, a passenger shoots. It gets there after 2-3 seconds
@@ -103,6 +103,7 @@ namespace {
 		Game::AimCamera(eye, eye + forward * 60.0f + Vector{ 0, 0, -8 });
 	}
 
+	std::vector<std::pair<int, int>> armed; // Peds and their weapons
 	std::vector<int> cars;
 	float carSpeed = 0.0f;
 
@@ -564,10 +565,17 @@ namespace {
 		Game::Command(0x38B, {});
 	}
 
-	void Shoot(int ped, int weapon, Vector target) {
+	constexpr int AMMO = 24000; // With more, the game doesn't count it
+
+	void Arm(int ped, int weapon) {
 		LoadModels({ WeaponModel(weapon) });
-		Game::Command(0x1B2, { ped, weapon, 99999 });
+		Game::Command(0x1B2, { ped, weapon, AMMO });
 		Game::Command(0x1B9, { ped, weapon });
+		armed.emplace_back(ped, weapon);
+	}
+
+	void Shoot(int ped, int weapon, Vector target) {
+		Arm(ped, weapon);
 		Game::Command(0x2E2, { ped, 100 });
 		Game::Command(0x7DD, { ped, 100 });
 		Game::Command(0x668, { ped, target.x, target.y, target.z, 10'000'000 });
@@ -577,7 +585,7 @@ namespace {
 
 	void KeepCalm(int ped) {
 		Game::Command(0x2AB, { ped, 1, 1, 1, 1, 1 }); // Can't be hurt
-		Game::Command(0x60B, { ped, 65543 }); // Doesn't react to anything
+		Game::Command(0x60B, { ped, 0x10006 }); // Doesn't react to anything (m_empty.ped), with others he ducks as soon as somebody shoots
 		shooters.push_back(ped);
 	}
 
@@ -616,8 +624,7 @@ namespace {
 		KeepCalm(Game::Command(0x129, { car, 4, PED_MODEL }, true));
 		const int ped = Game::Command(0x1C8, { car, 4, PED_MODEL, 0 }, true);
 		KeepCalm(ped);
-		Game::Command(0x1B2, { ped, weapon, 99999 });
-		Game::Command(0x1B9, { ped, weapon });
+		Arm(ped, weapon);
 		Game::Command(0x713, { ped, -1, -1, target.x, target.y, target.z, 500.0f, 8, 1, 100 });
 		carSpeed = speed;
 		cars.push_back(car);
@@ -631,9 +638,19 @@ namespace {
 		}
 	}
 
+	void CountShots() {
+		int shots = 0;
+		for (const auto& [ped, weapon] : armed)
+			shots += AMMO - Game::Command(0x41A, { ped, weapon }, true);
+		if (!armed.empty())
+			Output::Check(shots > 0, "shots=" + std::to_string(shots) + " by " + std::to_string(armed.size()));
+		armed.clear();
+	}
+
 	void Gunfight(int count, int weapon, float distance) {
 		GameThread::Run([&] {
 			if (!count) {
+				CountShots();
 				for (int ped : shooters)
 					Game::Command(0x9B, { ped });
 				for (int car : cars)
@@ -670,8 +687,11 @@ namespace {
 		Output::Check(isOurs, "saved");
 	}
 
-	// Some mods have effects far away. The game forgets them when it starts again, but keeps pointers to them, and crashes later
-	void RemoveEffects() {
+	void PrepareForLoading() {
+		shooters.clear();
+		armed.clear();
+		cars.clear();
+		// Some mods have effects far away. The game forgets them when it starts again, but keeps pointers to them, and crashes later
 		reinterpret_cast<void(__thiscall*)(uintptr_t)>(0x4A12D0)(0xA9AE00);
 	}
 
@@ -686,7 +706,7 @@ namespace {
 		}
 		Sleep(700);
 		GameThread::Run([] {
-			RemoveEffects();
+			PrepareForLoading();
 			isLoading = true;
 			At<uint8_t>(0xBA8284) = 0;
 			At<uint8_t>(Game::MENU + 0x15F) = SLOT;
@@ -705,7 +725,7 @@ namespace {
 		isReady = false;
 		const SkipCutscenes skip;
 		GameThread::Run([] {
-			RemoveEffects();
+			PrepareForLoading();
 			At<uint8_t>(0xBA67A5) = 1;
 		});
 		Sleep(1500);

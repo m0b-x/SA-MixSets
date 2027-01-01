@@ -4,6 +4,7 @@
 #include "IniFile.h"
 #include <cstdio>
 #include <cstdlib>
+#include <sstream>
 #include <string>
 
 // For the command "alttab": a window of another program is in the foreground for a while, then the one of the game again
@@ -20,6 +21,19 @@ int ShowOtherWindow(int milliseconds, HWND game) {
 		ShowWindowAsync(game, SW_RESTORE);
 	SetForegroundWindow(game);
 	return wasInFront ? 0 : 1;
+}
+
+bool LoadIntoGame(HANDLE game, const std::string& dll) {
+	void* const path = VirtualAllocEx(game, nullptr, dll.size() + 1, MEM_COMMIT, PAGE_READWRITE);
+	WriteProcessMemory(game, path, dll.c_str(), dll.size() + 1, nullptr);
+	const auto loadLibrary = reinterpret_cast<LPTHREAD_START_ROUTINE>(GetProcAddress(GetModuleHandleA("kernel32"), "LoadLibraryA"));
+	DWORD module = 0;
+	if (const HANDLE thread = CreateRemoteThread(game, nullptr, 0, loadLibrary, path, 0, nullptr)) {
+		WaitForSingleObject(thread, 20000);
+		GetExitCodeThread(thread, &module);
+		CloseHandle(thread);
+	}
+	return module != 0;
 }
 
 int main(int argc, char** argv) {
@@ -57,23 +71,24 @@ int main(int argc, char** argv) {
 	}
 	AssignProcessToJobObject(job, game.hProcess);
 	AllowSetForegroundWindow(game.dwProcessId);
+	// SA-MP must be there before the first instruction of the game, like with its own launcher. A few milliseconds later, the game crashes while it loads
+	static char clients[1000];
+	GetEnvironmentVariableA("MIXSETS_TEST_CLIENTS", clients, sizeof(clients));
+	std::stringstream list(clients);
+	for (std::string client; std::getline(list, client, ';');) {
+		if (!LoadIntoGame(game.hProcess, client)) {
+			printf("can't load %s\n", client.c_str());
+			TerminateProcess(game.hProcess, 5);
+			return 5;
+		}
+	}
 	ResumeThread(game.hThread);
 	printf("game started, process %lu\n", game.dwProcessId);
 	fflush(stdout);
 
 	Sleep(2500); // Until the exe has unpacked itself and the mods are loaded
-	void* const path = VirtualAllocEx(game.hProcess, nullptr, dll.size() + 1, MEM_COMMIT, PAGE_READWRITE);
-	WriteProcessMemory(game.hProcess, path, dll.c_str(), dll.size() + 1, nullptr);
-	const auto loadLibrary = reinterpret_cast<LPTHREAD_START_ROUTINE>(GetProcAddress(GetModuleHandleA("kernel32"), "LoadLibraryA"));
-	const HANDLE thread = CreateRemoteThread(game.hProcess, nullptr, 0, loadLibrary, path, 0, nullptr);
-	DWORD module = 0;
-	if (thread) {
-		WaitForSingleObject(thread, 20000);
-		GetExitCodeThread(thread, &module);
-	}
-
 	DWORD result = 5;
-	if (!module)
+	if (!LoadIntoGame(game.hProcess, dll))
 		printf("the test runner wasn't loaded\n");
 	else if (WaitForSingleObject(game.hProcess, atoi(argv[3]) * 1000) == WAIT_OBJECT_0)
 		GetExitCodeProcess(game.hProcess, &result);

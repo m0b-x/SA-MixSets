@@ -1,0 +1,55 @@
+# On a real SA-MP server, objects with collision have to be exactly where they are with all options off. Needs a .pdb file
+# Start it with: -Server HOST:PORT -Ini ProcObjDrawDist=-1,ProcObjNaturalPlacement=0,ProcObjGrass=-1
+# It has to come from further away, like somebody who is driving: the original game creates no objects next to the camera
+expect MixSets::inSAMP 1
+wait 4
+approach flint
+settle
+objects flint anysize
+approach desert
+settle
+objects desert anysize
+approach mountain
+settle
+objects mountain anysize
+
+say all options on, also the ones that remove objects or add more
+ini ProcObjDrawDist=500 ProcObjNaturalPlacement=1 ProcObjBushes=0.3 ProcObjRocks=3 ProcObjTrees=0 ProcObjCacti=0 ProcObjGrass=0
+settle
+objects mountain-on
+same mountain mountain-on 75 solid
+differ mountain mountain-on
+approach desert
+settle
+objects desert-on
+same desert desert-on 75 solid
+differ desert desert-on
+approach flint
+settle
+objects flint-on
+same flint flint-on 75 solid
+differ flint flint-on
+shot flint-on
+
+say without LoadDistancesOnSAMP
+ini LoadDistancesOnSAMP=0
+expect MixSets::G_ProcObjDrawDist -1
+settle
+objects flint-short
+same flint flint-short 75 solid
+differ flint flint-short
+approach desert
+settle
+objects desert-short
+same desert desert-short 75 solid
+approach mountain
+settle
+objects mountain-short
+same mountain mountain-short 75 solid
+
+say and all off again
+ini ProcObjNaturalPlacement=0 ProcObjBushes=-1 ProcObjRocks=-1 ProcObjTrees=-1 ProcObjCacti=-1 ProcObjGrass=-1
+settle
+objects mountain-off
+same mountain mountain-off 75 solid
+shot end

@@ -2,6 +2,7 @@
 #pragma once
 #include "Game.h"
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 class ProcObjectSet {
@@ -12,16 +13,17 @@ public:
 		Vector size;    // Times the model. 0 = it has no RenderWare object yet. The height is only the vertical part, the wind changes the rest
 		bool isDynamic; // Can be knocked over, a CObject
 		bool isSolid;   // Has collision, or can be knocked over close to the player
+		bool isLimited; // Always dynamic in the original game
 		bool hasWrongSize; // Not in the range of procobj.dat
 	};
 	std::vector<Object> objects;
 	Vector camera = {};
-	bool isFull = false; // The game allows 150 dynamic objects, so which trees exist depends on where the camera comes from
+	bool isFull = false; // The game allows 150 dynamic objects, so which trees exist depends on where the camera comes from. True if it had that many since the last set
 
 	static ProcObjectSet Read() {
 		ProcObjectSet set;
 		set.camera = Game::CameraPosition();
-		set.isFull = At<uint16_t>(0xBB4A70) >= 150;
+		set.isFull = std::exchange(wasFull, false);
 		for (int i = 0; i < NumLines(); ++i) {
 			for (uintptr_t item = At<uintptr_t>(Line(i) + 0x3C); item; item = At<uintptr_t>(item + 4)) {
 				Object object = ReadObject(At<uintptr_t>(item + 8), At<int>(Line(i) + 4));
@@ -30,6 +32,10 @@ public:
 			}
 		}
 		return set;
+	}
+
+	static void OnFrame() {
+		wasFull |= At<uint16_t>(0xBB4A70) >= 150;
 	}
 
 	static int Count() {
@@ -46,7 +52,7 @@ public:
 		int missing = 0, added = 0, turned = 0, resized = 0, changedKind = 0, unknownSize = 0, limited = 0;
 		std::string examples;
 		const auto count = [&](const char* what, const Object& object, int& counter, bool isLimited) {
-			if (isLimited && object.isDynamic) {
+			if (isLimited && object.isLimited) {
 				++limited;
 				return;
 			}
@@ -109,12 +115,14 @@ public:
 		if (!file)
 			return;
 		for (const Object& o : objects)
-			fprintf(file, "%d %.3f %.3f %.3f  %.4f %.4f %.4f  %.4f %.4f %.4f  %.4f %.4f %.4f  %d\n", o.model, o.position.x, o.position.y, o.position.z,
-				o.up.x, o.up.y, o.up.z, o.at.x, o.at.y, o.at.z, o.size.x, o.size.y, o.size.z, o.isDynamic);
+			fprintf(file, "%d %.3f %.3f %.3f  %.4f %.4f %.4f  %.4f %.4f %.4f  %.4f %.4f %.4f  %d %d\n", o.model, o.position.x, o.position.y, o.position.z,
+				o.up.x, o.up.y, o.up.z, o.at.x, o.at.y, o.at.z, o.size.x, o.size.y, o.size.z, o.isDynamic, o.isSolid);
 		fclose(file);
 	}
 
 private:
+	static inline bool wasFull = false;
+
 	// The range is for width and length, then for the height. On slopes the game uses them for the axes of the world, so they get mixed
 	static bool HasWrongSize(const Object& object, const float* range) {
 		if (object.size.x == 0.0f)
@@ -151,7 +159,8 @@ private:
 		}
 		object.isDynamic = (At<uint8_t>(entity + 0x36) & 7) == 4;
 		const uintptr_t collision = Game::ColModel(model);
-		object.isSolid = (collision && At<uint8_t>(collision + 0x29) & 1) || At<short>(Game::ModelInfo(model) + 0x10) != -1;
+		object.isLimited = At<short>(Game::ModelInfo(model) + 0x10) != -1;
+		object.isSolid = (collision && At<uint8_t>(collision + 0x29) & 1) || object.isLimited;
 		return object;
 	}
 

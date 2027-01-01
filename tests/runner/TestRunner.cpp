@@ -35,6 +35,7 @@
 //   profile NAME SECONDS                For tests/profile.py
 //   lists NAME                          How many objects, draw calls etc. there are
 //   memory                              Checks all heaps of the game and the mods for damage, long before that crashes the game
+//   pools                               How full the lists of the game are. It crashes without a message when some of them have no space left
 //   hide DISTANCE                       Procedural objects further away exist, but aren't drawn. 0 = off
 //   objects NAME [anysize]              Remembers all procedural objects, and writes them into a file. Checks their sizes, the ones
 //                                       of the original game can be wrong
@@ -145,6 +146,7 @@ namespace {
 		if (isLoading)
 			RestoreTextSize();
 		if (isReady) {
+			ProcObjectSet::OnFrame();
 			KeepWorld();
 			if (flight.isOn)
 				Fly(seconds);
@@ -209,6 +211,31 @@ namespace {
 		return drawCalls / (std::max)(last - first, 1);
 	}
 
+	// Number of used and of all places in the pools and stores of the game
+	std::string Pools(bool isOnlyFull) {
+		struct Pool {
+			void* objects;
+			const uint8_t* flags; // 0x80 = free
+			int size;
+		};
+		constexpr struct { const char* name; uintptr_t address; } pools[] = {
+			{ "singleLinks", 0xB74484 }, { "doubleLinks", 0xB74488 }, { "entryInfos", 0xB7448C }, { "peds", 0xB74490 }, { "vehicles", 0xB74494 }, { "buildings", 0xB74498 },
+			{ "objects", 0xB7449C }, { "dummies", 0xB744A0 }, { "collisionModels", 0xB744A4 }, { "tasks", 0xB744A8 }, { "events", 0xB744AC }, { "pointRoutes", 0xB744B0 },
+			{ "patrolRoutes", 0xB744B4 }, { "nodeRoutes", 0xB744B8 }, { "taskAllocators", 0xB744BC }, { "pedIntelligence", 0xB744C0 }, { "pedAttractors", 0xB744C4 },
+			{ "textureFiles", 0xC8800C }, { "collisionFiles", 0x965560 }, { "placementFiles", 0x8E3FB0 },
+		};
+		std::string text;
+		for (const auto& [name, address] : pools) {
+			const Pool* const pool = At<Pool*>(address);
+			if (!pool || !pool->flags)
+				continue;
+			const int used = int(std::count_if(pool->flags, pool->flags + pool->size, [](uint8_t flag) { return !(flag & 0x80); }));
+			if (used == pool->size || !isOnlyFull)
+				text += std::string(" ") + name + "=" + std::to_string(used) + "/" + std::to_string(pool->size);
+		}
+		return text;
+	}
+
 	// ---- Starting, and the end
 
 	LONG CALLBACK OnException(EXCEPTION_POINTERS* exception) {
@@ -226,6 +253,8 @@ namespace {
 			unsigned(exception->ExceptionRecord->ExceptionInformation[1]), c.Eax, c.Ebx, c.Ecx, c.Edx, c.Esi, c.Edi, c.Ebp);
 		if (code != EXCEPTION_STACK_OVERFLOW)
 			Profiler::PrintStack(address, c.Esp);
+		if (const std::string full = Pools(true); !full.empty())
+			Output::Write("  no space left:%s\n", full.c_str());
 
 		// Other mods may handle their own
 		const std::string where = Profiler::Where(address);
@@ -301,8 +330,18 @@ namespace {
 		uint8_t original[3];
 	};
 
+	// SA-MP starts the game and joins the server by itself
+	bool StartOnline() {
+		while (At<int>(0xC8D4C0) != 9)
+			Sleep(100);
+		Sleep(1000);
+		return GameThread::FindWindowOfGame() && WaitUntilPlaying(60.0);
+	}
+
 	// Without keys and clicks: the menu would select whatever is under the mouse
 	bool StartGame() {
+		if (GetModuleHandleA("samp.dll"))
+			return StartOnline();
 		int& state = At<int>(0xC8D4C0);
 		int lastState = -1;
 		const double start = Milliseconds(), end = start + 90'000.0;
@@ -857,6 +896,8 @@ namespace {
 			Lists(text(1));
 		else if (command == "memory")
 			CheckMemory();
+		else if (command == "pools")
+			GameThread::Run([] { Output::Write("pools%s\n", Pools(false).c_str()); });
 		else if (command == "hide")
 			GameThread::Run([&] {
 				if (!originalVisibility)

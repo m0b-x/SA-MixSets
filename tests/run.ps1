@@ -15,6 +15,7 @@ param(
 	[string]$Asi,                            # Test this one instead of the installed one. With its .pdb next to it, scenarios can use "set" and "get"
 	[string[]]$Without = @(),                # Folders in modloader which aren't loaded in this test
 	[string[]]$Only = @(),                   # The only folders in modloader which are loaded, MixSets has to be one of them
+	[string]$Server,                         # Joins this SA-MP or open.mp server as MixSetsTest, HOST:PORT. Needs the launcher of open.mp
 	[string]$Out,                            # Folder for the results, its old files stay
 	[int]$Limit = 300                        # Seconds
 )
@@ -73,7 +74,8 @@ if (-not (Test-Path "$bin\Launcher.exe") -or (Get-Item "$bin\Launcher.exe").Last
 
 $cleoSave = "$env:GTA_SA_DIR\CLEO\cleo_saves\cs7.sav" # Belongs to the savegame of a test
 $hadCleoSave = Test-Path $cleoSave
-$changed = @($iniFile) + @(if ($Asi) { $installed.FullName }) + @(if (Test-Path "$userFiles\gta_sa.set") { "$userFiles\gta_sa.set" }) + @(if ($hadCleoSave) { $cleoSave })
+$changed = @($iniFile) + @(if ($Asi) { $installed.FullName }) + @(if (Test-Path "$userFiles\gta_sa.set") { "$userFiles\gta_sa.set" }) + @(if ($hadCleoSave) { $cleoSave }) +
+	@(if ($Server) { Get-ChildItem "$userFiles\SAMP" -File -ErrorAction SilentlyContinue | ForEach-Object FullName })
 for ($i = 0; $i -lt $changed.Count; ++$i) { Copy-Item -LiteralPath $changed[$i] "$restore\$i" -Force }
 Set-Content "$restore\files.txt" $changed -Encoding UTF8
 $oldSaves = @(Get-ChildItem $userFiles -File -ErrorAction SilentlyContinue | ForEach-Object Name)
@@ -83,6 +85,12 @@ $env:MIXSETS_TEST_OUT = $Out
 $env:MIXSETS_TEST_INI = $iniFile
 $env:MIXSETS_TEST_PDB = ''
 $env:MIXSETS_TEST_ARGUMENTS = Get-ModArguments
+$env:MIXSETS_TEST_CLIENTS = ''
+if ($Server) {
+	$address, $port = $Server -split ':'
+	$env:MIXSETS_TEST_ARGUMENTS += " -c -n MixSetsTest -h $address -p $port"
+	$env:MIXSETS_TEST_CLIENTS = "$env:LOCALAPPDATA\mp.open.launcher\samp\0.3.7-R5\samp.dll;$env:LOCALAPPDATA\mp.open.launcher\omp\omp-client.dll"
+}
 Remove-Item -LiteralPath "$Out\result.txt" -ErrorAction SilentlyContinue
 $code = 5
 try {
@@ -100,7 +108,7 @@ finally {
 	Copy-Item -LiteralPath (Join-Path $installed.DirectoryName 'MixSets.log') $Out -Force -ErrorAction SilentlyContinue
 	if (-not $hadCleoSave) { Remove-Item -LiteralPath $cleoSave -ErrorAction SilentlyContinue }
 	foreach ($file in Get-ChildItem $userFiles -File -ErrorAction SilentlyContinue | Where-Object Name -notin $oldSaves) {
-		if ($file.Name -in 'GTASAsf8.b', 'RepairGTASaveExtender1.dat') { Remove-Item -LiteralPath $file.FullName } else { "new file: $($file.FullName)" }
+		if ($file.Name -in 'GTASAsf8.b', 'RepairGTASaveExtender8.dat') { Remove-Item -LiteralPath $file.FullName } else { "new file: $($file.FullName)" }
 	}
 }
 Get-Content "$Out\result.txt" -ErrorAction SilentlyContinue

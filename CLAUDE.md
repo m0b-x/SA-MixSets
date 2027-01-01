@@ -37,6 +37,7 @@ Release links `plugin.lib` and Debug links `plugin_d.lib`, both from `%PLUGIN_SD
 - `tests\run.ps1 <scenario> -Ini KEY=VALUE,KEY=VALUE` starts the game without the intro, runs a text file with commands in it (places, settings, savegames, pictures, frame times, comparisons of all procedural objects) and closes it, also after a crash. Everything it changes is restored afterwards. The commands are at the top of `tests/runner/TestRunner.cpp`, the scenarios in `tests/scenarios/`.
   - `-Asi <file>` tests another build than the installed one. With its `.pdb` next to it, scenarios can also read and change variables of MixSets. Set `LINK=/DEBUG:FULL` for that and delete the `IntDir` first, after a partial build the `.pdb` is incomplete.
   - `-Without` and `-Only` leave out folders of modloader, without changing its settings.
+  - `-Server 127.0.0.1:7775` plays on a local open.mp server, for example `tests\scenarios\procobj-online.txt`. It needs the launcher of open.mp, and doesn't log in. Only use it with your own server.
 - `tests\frametimes.py` summarizes the `measure` commands of one or more runs, `tests\scenarios\baseline*.txt` are the places for that. Nothing else may use the CPU meanwhile.
 - `tests\profile.py` shows which functions of the game, the mods and the driver take the time, from the file of a `profile` command.
 
@@ -55,7 +56,7 @@ Release links `plugin.lib` and Debug links `plugin_d.lib`, both from `%PLUGIN_SD
 - `MixSets/AlphaList.cpp`: faster sorting of transparent objects. The original takes four times as long for twice the objects.
 - `MixSets/ProcObjects.cpp`: draw distance of the procedural objects (procobj.dat), the density of each group of them, and `ProcObjNaturalPlacement`. The comment in `ProcObjects.h` lists the limits of the game that are in the way.
   - `ProcObjPlacement.h` is the placement itself, without game dependencies. The same triangle must always get the same objects.
-  - After changes, run `tests\unit.bat` and the scenarios `procobj-*`.
+  - After changes, run `tests\unit.bat` and the scenarios `procobj-*`, for SA-MP also `procobj-online`.
 - `MixSets/Roadsigns.cpp`: text of the road signs (z-fighting with the board, mipmaps).
 - `MixSets/WeaponAnims.cpp`: loads the animation blocks that `weapon.dat` needs but `default.ide` doesn't load with the weapon model.
 - `MixSets/AnimNameViewer/`: on-screen animation name overlay.

@@ -1,0 +1,19 @@
+# MinGrassDist and MaxGrassDist. Start it with: -Ini NoGrass=0,MinGrassDist=5,MaxGrassDist=30
+place grass
+timescale 0
+settle
+expect 0xC02DBC 5
+expect 0x8D132C 30
+shot grass-30
+lists grass
+ini MaxGrassDist=80
+wait 1
+expect 0x8D132C 80
+shot grass-80
+
+say without the options it is the original distance, or the one of SkyGfx
+ini !MinGrassDist !MaxGrassDist
+wait 1
+expect 0xC02DBC 3
+get 0x8D132C
+shot grass-original

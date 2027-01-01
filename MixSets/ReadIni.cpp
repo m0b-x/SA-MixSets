@@ -1742,13 +1742,13 @@ void MixSets::ReadIni()
 			G_PedDensityInt = -1.0f;
 		}
 
-		if ((!inSAMP || (inSAMP && dtSAMP)) && ReadIniFloat(ini, &lg, "Densities", "MinGrassDist", &f)) {
-			WriteMemory<float>(0x5DDB42 + 1, f, true);
-		}
-
-		if ((!inSAMP || (inSAMP && dtSAMP)) && ReadIniFloat(ini, &lg, "Densities", "MaxGrassDist", &f)) {
-			WriteMemory<float>(0x5DDB3D + 1, f, true);
-		}
+		// CGrassRenderer::m_closeDist and m_farDist. CPlantMgr::Initialise has already set them, to 3 and 60. SkyGfx makes it 78
+		static float& minGrassDist = *reinterpret_cast<float*>(0xC02DBC);
+		static float& maxGrassDist = *reinterpret_cast<float*>(0x8D132C);
+		static const float originalMinGrassDist = minGrassDist, originalMaxGrassDist = maxGrassDist;
+		const bool changesGrassDist = !inSAMP || dtSAMP;
+		minGrassDist = changesGrassDist && ReadIniFloat(ini, &lg, "Densities", "MinGrassDist", &f) ? f : originalMinGrassDist;
+		maxGrassDist = changesGrassDist && ReadIniFloat(ini, &lg, "Densities", "MaxGrassDist", &f) ? f : originalMaxGrassDist;
 
 		if ((inSAMP && !dtSAMP) || !ReadIniFloat(ini, &lg, "Densities", "ProcObjDrawDist", &G_ProcObjDrawDist)) G_ProcObjDrawDist = -1.0f;
 		static_assert(std::size(ProcObjects::GROUP_OPTIONS) == std::size(G_ProcObjDensity));

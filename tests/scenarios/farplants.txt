@@ -1,0 +1,79 @@
+# Procedural objects which are far away are joined into meshes: the pictures with and without them have to look the same, and nothing
+# may crash or damage the memory. Start it with: -Ini Densities/ProcObjMergeDist=100,ProcObjDrawDist=500
+place desert
+settle
+wait 5
+shot desert-merged.jpg
+measure desert-merged 3
+ini ProcObjMergeDist=-1
+settle
+wait 2
+shot desert-single.jpg
+measure desert-single 3
+ini ProcObjMergeDist=100
+
+say moving
+fly woods 4.04 100 8 fly-woods
+approach flint 300 60
+settle
+wait 5
+shot flint-merged.jpg
+ini ProcObjMergeDist=-1
+settle
+wait 2
+shot flint-single.jpg
+ini ProcObjMergeDist=100
+
+say savegame and new game
+save
+load
+place woods
+settle
+wait 5
+shot woods-merged.jpg
+newgame
+place desert
+settle
+wait 5
+
+say into a building while meshes are being made, the game removes the models of all plants then
+repeat 5
+place desert
+wait 0.8
+interior 1 -400 2300 150
+wait 0.1
+end
+place desert
+settle
+wait 15
+shot desert-after-building.jpg
+
+say other settings
+ini ProcObjDrawDist=280
+settle
+wait 3
+ini ProcObjDrawDist=-1
+settle
+wait 2
+ini ProcObjDrawDist=500
+settle
+wait 3
+ini ProcObjMergeDist=0
+settle
+wait 3
+ini ProcObjMergeDist=10000
+settle
+wait 2
+ini ProcObjMergeDist=100
+interior 1 285.9 -41.8 1000.6 1.8 0 15
+wait 2
+place desert
+settle
+wait 5
+alttab 3
+wait 1
+shot after-alttab.jpg
+memory
+ini ProcObjMergeDist=-1
+wait 1
+memory

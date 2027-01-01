@@ -6,6 +6,7 @@
     <ClCompile Include="FastGrass.cpp" />
     <ClCompile Include="FrameEffects.cpp" />
     <ClCompile Include="GamePatch.cpp" />
+    <ClCompile Include="FarPlants.cpp" />
     <ClCompile Include="ProcObjects.cpp" />
     <ClCompile Include="RendererHooks.cpp" />
     <ClCompile Include="Roadsigns.cpp" />
@@ -45,6 +46,8 @@
     <ClInclude Include="FrameEffects.h" />
     <ClInclude Include="GamePatch.h" />
     <ClInclude Include="GrassBatch.h" />
+    <ClInclude Include="FarPlants.h" />
+    <ClInclude Include="PlantMesh.h" />
     <ClInclude Include="ProcObjects.h" />
     <ClInclude Include="ProcObjPlacement.h" />
     <ClInclude Include="RendererHooks.h" />

@@ -8,6 +8,7 @@
 #include "IMFX/BarrelSmoke.h"
 #include "AlphaList.h"
 #include "FastGrass.h"
+#include "FarPlants.h"
 #include "FrameEffects.h"
 #include "GamePatch.h"
 #include "ProcObjects.h"
@@ -1768,6 +1769,8 @@ void MixSets::ReadIni()
 		ProcObjects::Setup();
 		G_FastAlphaSort = ReadIniBool(ini, &lg, "Densities", "FastAlphaSort") || G_ProcObjDrawDist >= 0.0f;
 		AlphaList::Setup();
+		if (!ReadIniFloat(ini, &lg, "Densities", "ProcObjMergeDist", &G_ProcObjMergeDist)) G_ProcObjMergeDist = -1.0f;
+		FarPlants::Setup();
 
 		if ((!inSAMP || (inSAMP && dtSAMP)) && ReadIniFloat(ini, &lg, "Densities", "PedWeaponDrawDist", &f)) {
 			G_PedWeaponDrawDist = f;

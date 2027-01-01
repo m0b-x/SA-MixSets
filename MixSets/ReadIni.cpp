@@ -927,9 +927,10 @@ void MixSets::ReadIni()
 		MakeNOP(0x53E121, 5, true);
 	}
 
-	if (ReadIniBool(ini, &lg, "Graphics", "NoGrass")) {
-		WriteMemory<uint8_t>(0x5DBAE0, 0xC3, true);
-	}
+	static GamePatch noGrass("NoGrass", {
+		{ 0x5DBAE0, { 0x83 }, { 0xC3 } }, // CPlantMgr::Render
+	});
+	noGrass.Set(ReadIniBool(ini, &lg, "Graphics", "NoGrass"));
 
 	if (ReadIniFloat(ini, &lg, "Graphics", "MediumGrassDistMult", &f)) {
 		G_MediumGrassDistMult = f;

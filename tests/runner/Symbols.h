@@ -18,8 +18,7 @@ public:
 			variable.type = FLOAT_TYPE;
 			return variable;
 		}
-		static const DWORD64 module = Load();
-		if (module)
+		if (const DWORD64 module = Module())
 			SymEnumSymbols(SESSION, module, ("*" + name).c_str(), [](SYMBOL_INFO* symbol, ULONG, void* result) -> BOOL {
 				Variable& variable = *static_cast<Variable*>(result);
 				variable.address = uintptr_t(symbol->Address);
@@ -45,9 +44,28 @@ public:
 			At<int>(variable.address) = int(value);
 	}
 
+	// For tests/profile.py
+	static void SaveFunctions(const std::string& path) {
+		FILE* const file = Module() ? _fsopen(path.c_str(), "w", 0x40) : nullptr;
+		if (!file)
+			return;
+		SymEnumSymbols(SESSION, Module(), "*", [](SYMBOL_INFO* symbol, ULONG, void* file) -> BOOL {
+			constexpr ULONG FUNCTION = 5;
+			if (symbol->Tag == FUNCTION)
+				fprintf(static_cast<FILE*>(file), "%08X\t%X\t%s\n", unsigned(symbol->Address - symbol->ModBase), unsigned(symbol->Size), symbol->Name);
+			return TRUE;
+		}, file);
+		fclose(file);
+	}
+
 private:
 	static constexpr DWORD FLOAT_TYPE = 8;
 	static inline const HANDLE SESSION = reinterpret_cast<HANDLE>(0x4D535453); // Any number. Crash handlers of other mods use the one of the process
+
+	static DWORD64 Module() {
+		static const DWORD64 module = Load();
+		return module;
+	}
 
 	static DWORD64 Load() {
 		const HMODULE mod = GetModuleHandleA("MixSets.asi");

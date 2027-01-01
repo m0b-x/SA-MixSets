@@ -9,7 +9,8 @@ for %%t in ("%~dp0unit\*Test.cpp") do call :run "%%t" "%%~nt"
 exit /b %failed%
 
 :run
-cl /nologo /std:c++20 /EHsc /O2 /W4 %1 "/Fo%out%\\" "/Fe%out%\%~2.exe" >"%out%\%~2.log" || (type "%out%\%~2.log" & set failed=1 & exit /b)
+@rem Without the manifest, Windows asks for admin rights if the name of a test contains a word like "patch" or "update"
+cl /nologo /std:c++20 /EHsc /O2 /W4 %1 "/Fo%out%\\" "/Fe%out%\%~2.exe" /link /MANIFEST:EMBED "/MANIFESTUAC:level='asInvoker' uiAccess='false'" >"%out%\%~2.log" || (type "%out%\%~2.log" & set failed=1 & exit /b)
 findstr /c:"warning" "%out%\%~2.log"
 "%out%\%~2.exe" || set failed=1
 exit /b

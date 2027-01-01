@@ -1,4 +1,4 @@
-# Where the time goes. For each .samples file: python tests/profile.py <folder>/NAME.samples --game functions.tsv --map MixSets.asi=MixSets.map
+# Where the time goes. For each .samples file: python tests/profile.py <folder>/NAME.samples --game functions.tsv
 place woods
 settle
 measure woods 2
@@ -24,7 +24,8 @@ measure traffic 3
 profile traffic 10
 traffic 0 0
 
-place sand
+# Low above the ground, otherwise the people are below the picture
+place 200 1000 2.5 3.14 4
 settle
 measure before-gunfight 2
 gunfight 10 31 12

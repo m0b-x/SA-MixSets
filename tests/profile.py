@@ -1,71 +1,56 @@
 """Names and counts the functions in a .samples file of the test runner (its command "profile").
 
-python profile.py RESULT.samples --game functions.tsv [--map NAME.asi=NAME.map ...] [--top 40]
+python profile.py RESULT.samples --game functions.tsv [--top 40] [--frame MILLISECONDS]
 
---game  Table with the functions of the exe: address, size, name, and where a jump leads (tab separated, hex)
---map   Linker map of a mod, for example MixSets.asi=MixSets.map. More than one is possible
+functions.tsv is a table with the functions of the exe: address, size, name, and where a jump leads (tab separated, hex).
+The runner writes the same for MixSets, if it was built with a .pdb file. Other modules are shown in blocks of 4 KB.
 """
-import argparse, bisect, collections, re, struct
+import argparse, bisect, collections, os, struct
 
 
 class Functions:
-    """Sorted start addresses with names"""
+    """Sorted start addresses with sizes and names"""
 
     def __init__(self, entries):
         entries.sort()
         self.starts = [e[0] for e in entries]
-        self.names = [e[1] for e in entries]
+        self.entries = entries
 
     def find(self, address):
+        """None if it is behind the end of the function. A size of 0 is unknown"""
         i = bisect.bisect_right(self.starts, address) - 1
-        return self.names[i] if i >= 0 else None
+        if i < 0:
+            return None
+        start, size, name = self.entries[i]
+        return name if size == 0 or address < start + size else None
 
 
-def read_game(path):
+def read_functions(path):
     entries = []
     for line in open(path, encoding='utf-8', errors='replace'):
         columns = line.rstrip('\n').split('\t')
         try:
-            address = int(columns[0], 16)
+            address, size = int(columns[0], 16), int(columns[1], 16)
         except ValueError:
             continue
-        entries.append((address, columns[2]))
+        entries.append((address, size, columns[2]))
         # The function itself is somewhere else, and has the better name here
         if len(columns) > 3 and columns[3]:
             try:
-                entries.append((int(columns[3], 16), columns[2]))
+                entries.append((int(columns[3], 16), 0, columns[2]))
             except ValueError:
                 pass
     best = {}
-    for address, name in entries:
-        if address not in best or 'FUN_' in best[address] or 'thunk' in best[address]:
-            best[address] = name
-    return Functions(list(best.items()))
-
-
-def readable(symbol):
-    """?Setup@ProcObjects@@SAXXZ -> ProcObjects::Setup"""
-    match = re.match(r'\?+([\w$]+)@([^@]*(?:@[^@]+)*?)@@', symbol)
-    if not match:
-        return symbol
-    scopes = [s for s in match.group(2).split('@') if s and not s.startswith('?A0x')]
-    return '::'.join(reversed([match.group(1)] + scopes))
-
-
-def read_map(path):
-    entries = []
-    for line in open(path, encoding='latin-1'):
-        match = re.match(r'\s*0001:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+(?:f|i|\s)', line)
-        if match:
-            entries.append((int(match.group(2), 16) - 0x10000000, readable(match.group(1))))
-    return Functions(entries)
+    for address, size, name in entries:
+        if address not in best or 'FUN_' in best[address][2] or 'thunk' in best[address][2]:
+            best[address] = (address, size, name)
+    return Functions(list(best.values()))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('samples')
     parser.add_argument('--game', required=True)
-    parser.add_argument('--map', action='append', default=[])
     parser.add_argument('--top', type=int, default=40)
     parser.add_argument('--frame', type=float, help='milliseconds of a frame, to show times instead of percent')
     options = parser.parse_args()
@@ -79,11 +64,11 @@ def main():
         at += 64
     modules.sort()
     bases = [m[0] for m in modules]
-    game = read_game(options.game)
-    maps = {}
-    for entry in options.map:
-        name, path = entry.split('=', 1)
-        maps[name.lower()] = read_map(path)
+    functions = {'gta_sa.exe': (0, read_functions(options.game))}
+    mixsets = os.path.join(os.path.dirname(options.samples), 'MixSets.functions.tsv')
+    for base, _, name in modules:
+        if name.lower() == 'mixsets.asi' and os.path.exists(mixsets):
+            functions[name.lower()] = (base, read_functions(mixsets))
 
     def locate(address):
         """Module and function"""
@@ -91,10 +76,10 @@ def main():
         if i < 0 or address >= modules[i][0] + modules[i][1]:
             return 'code without a file', 'code without a file'
         base, _, name = modules[i]
-        if name.lower() == 'gta_sa.exe':
-            return name, game.find(address) or hex(address)
-        if name.lower() in maps:
-            return name, maps[name.lower()].find(address - base) or hex(address - base)
+        if name.lower() in functions:
+            start, table = functions[name.lower()]
+            if function := table.find(address - start):
+                return name, function
         return name, f'{name}+{(address - base) & ~0xFFF:X}'
 
     cache = {}

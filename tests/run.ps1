@@ -71,7 +71,9 @@ if (-not (Test-Path "$bin\Launcher.exe") -or (Get-Item "$bin\Launcher.exe").Last
 	if ($LASTEXITCODE) { $build; exit 5 }
 }
 
-$changed = @($iniFile) + @(if ($Asi) { $installed.FullName }) + @(if (Test-Path "$userFiles\gta_sa.set") { "$userFiles\gta_sa.set" })
+$cleoSave = "$env:GTA_SA_DIR\CLEO\cleo_saves\cs7.sav" # Belongs to the savegame of a test
+$hadCleoSave = Test-Path $cleoSave
+$changed = @($iniFile) + @(if ($Asi) { $installed.FullName }) + @(if (Test-Path "$userFiles\gta_sa.set") { "$userFiles\gta_sa.set" }) + @(if ($hadCleoSave) { $cleoSave })
 for ($i = 0; $i -lt $changed.Count; ++$i) { Copy-Item -LiteralPath $changed[$i] "$restore\$i" -Force }
 Set-Content "$restore\files.txt" $changed -Encoding UTF8
 $oldSaves = @(Get-ChildItem $userFiles -File -ErrorAction SilentlyContinue | ForEach-Object Name)
@@ -96,6 +98,7 @@ finally {
 	Start-Sleep -Milliseconds 300
 	Restore-Files
 	Copy-Item -LiteralPath (Join-Path $installed.DirectoryName 'MixSets.log') $Out -Force -ErrorAction SilentlyContinue
+	if (-not $hadCleoSave) { Remove-Item -LiteralPath $cleoSave -ErrorAction SilentlyContinue }
 	foreach ($file in Get-ChildItem $userFiles -File -ErrorAction SilentlyContinue | Where-Object Name -notin $oldSaves) {
 		if ($file.Name -in 'GTASAsf8.b', 'RepairGTASaveExtender1.dat') { Remove-Item -LiteralPath $file.FullName } else { "new file: $($file.FullName)" }
 	}

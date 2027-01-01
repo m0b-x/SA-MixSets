@@ -3,6 +3,7 @@
 // Places and camera (units and radians, the camera looks at the horizon a bit downwards)
 //   place NAME                          One of PLACES below
 //   place X Y [UP DIRECTION DOWN]       Somewhere else
+//   interior AREA X Y Z [UP DIRECTION DOWN]         Inside of a building, Z is the floor
 //   look DIRECTION [UP DOWN]            Turns the camera there
 //   approach NAME [DISTANCE SPEED]      Comes from further away, as if somebody was driving
 //   fly NAME DIRECTION SPEED SECONDS MEASUREMENT    Measures while flying above the ground
@@ -15,11 +16,15 @@
 //   traffic PEDS CARS                   Times the normal amount. Default: 0 0
 //   gunfight COUNT WEAPON [DISTANCE]    Peds shoot in front of the camera, until "gunfight 0"
 //   shooter X Y TARGETX TARGETY TARGETZ WEAPON      One more ped that shoots
+//   walker WEAPON [DISTANCE]            One more that shoots while walking from left to right through the picture
+//   driveby WEAPON [SPEED DISTANCE]     A car drives through the picture from left to right, a passenger shoots. It gets there after 2-3 seconds
+//   ceasefire                           All of them only aim
 //   player WEAPON TARGETX TARGETY TARGETZ           The player shoots
 // Settings
 //   ini KEY=VALUE ...                   Changes the ini and reloads it. !KEY removes the line, SECTION/KEY=VALUE also adds one
 //   set VARIABLE VALUE                  A variable of MixSets, needs MIXSETS_TEST_PDB. Or a float of the game, like 0x8D132C
 //   get VARIABLE ...
+//   write MODULE+OFFSET BYTE ...        Changes code of the game or of a mod in memory, for experiments. All in hex
 // Savegames. They use slot 8, and fail if there is one already
 //   save, load, newgame
 // Results
@@ -29,6 +34,7 @@
 //   measure NAME SECONDS                Frame times in milliseconds
 //   profile NAME SECONDS                For tests/profile.py
 //   lists NAME                          How many objects, draw calls etc. there are
+//   memory                              Checks all heaps of the game and the mods for damage, long before that crashes the game
 //   hide DISTANCE                       Procedural objects further away exist, but aren't drawn. 0 = off
 //   objects NAME [anysize]              Remembers all procedural objects, and writes them into a file. Checks their sizes, the ones
 //                                       of the original game can be wrong
@@ -97,6 +103,9 @@ namespace {
 		Game::AimCamera(eye, eye + forward * 60.0f + Vector{ 0, 0, -8 });
 	}
 
+	std::vector<int> cars;
+	float carSpeed = 0.0f;
+
 	void KeepWorld() {
 		At<uint8_t>(0xBA6794) = 0; // No frame limiter, and no vsync
 		At<uint8_t>(0xB70153) = uint8_t(world.hours);
@@ -138,6 +147,8 @@ namespace {
 			KeepWorld();
 			if (flight.isOn)
 				Fly(seconds);
+			for (int car : cars)
+				Game::Command(0x4BA, { car, carSpeed });
 		}
 		GpuTimer::OnFrameStart();
 		reinterpret_cast<void(__cdecl*)(void*)>(originalFrame)(parameter);
@@ -348,10 +359,29 @@ namespace {
 		});
 	}
 
+	void SetArea(int area) {
+		Game::Command(0x4BB, { area });
+		Game::Command(0x860, { Game::Command(0x1F5, { 0 }, true), area });
+	}
+
+	void GoInside(int area, Vector floor, const Place& place) {
+		view = place;
+		ground = floor;
+		GameThread::Run([&] {
+			flight.isOn = false;
+			SetArea(area);
+			Game::LoadScene(floor);
+			Game::Teleport(Game::Player(), floor + Vector{ 0, 0, 1.0f });
+		});
+		Look();
+	}
+
 	void GoTo(const Place& place) {
 		view = place;
 		GameThread::Run([&] {
 			flight.isOn = false;
+			if (At<int>(0xB72914))
+				SetArea(0);
 			Game::Teleport(Game::Player(), { place.x, place.y, 300 });
 			Game::LoadScene({ place.x, place.y, 0 });
 		});
@@ -454,6 +484,41 @@ namespace {
 		Output::Write("after alttab: %ux%u, windowed %d\n", screen.BackBufferWidth, screen.BackBufferHeight, screen.Windowed);
 	}
 
+	std::string Dump(const void* data, size_t size) {
+		std::string text;
+		char hex[4];
+		const auto* bytes = static_cast<const uint8_t*>(data);
+		for (size_t i = 0; i < size; ++i) {
+			snprintf(hex, sizeof(hex), "%02X ", bytes[i]);
+			text += hex;
+		}
+		for (size_t i = 0; i < size; ++i)
+			text += bytes[i] >= ' ' && bytes[i] < 127 ? char(bytes[i]) : '.';
+		return text;
+	}
+
+	// The last block in front of the damage is often the one which was too short
+	void CheckMemory() {
+		static HANDLE heaps[512];
+		const DWORD count = (std::min)(GetProcessHeaps(DWORD(std::size(heaps)), heaps), DWORD(std::size(heaps)));
+		int damaged = 0;
+		for (DWORD i = 0; i < count; ++i) {
+			if (HeapValidate(heaps[i], 0, nullptr))
+				continue;
+			++damaged;
+			PROCESS_HEAP_ENTRY entry = {}, last = {};
+			while (HeapWalk(heaps[i], &entry))
+				last = entry;
+			Output::Write("heap %p%s is damaged behind block %p, %lu bytes\n", heaps[i], heaps[i] == GetProcessHeap() ? " (of the process)" : "", last.lpData, last.cbData);
+			if (last.lpData && last.cbData) {
+				const size_t size = (std::min)(size_t(last.cbData), size_t(48));
+				Output::Write("  begins with %s\n  ends with   %s\n  behind it   %s\n", Dump(last.lpData, size).c_str(), Dump(static_cast<char*>(last.lpData) + last.cbData - size, size).c_str(),
+					Dump(static_cast<char*>(last.lpData) + last.cbData, 32).c_str());
+			}
+		}
+		Output::Check(!damaged, "memory, " + std::to_string(count) + " heaps");
+	}
+
 	// ---- Ini
 
 	// Types the cheat of the ini
@@ -508,14 +573,62 @@ namespace {
 		Game::Command(0x668, { ped, target.x, target.y, target.z, 10'000'000 });
 	}
 
-	void AddShooter(float x, float y, Vector target, int weapon) {
-		constexpr int MODEL = 7;
-		LoadModels({ MODEL });
-		const int ped = Game::Command(0x9A, { 4, MODEL, x, y, Game::GroundZ(x, y) }, true);
-		Game::Command(0x2AB, { ped, 1, 1, 1, 1, 1 });
+	constexpr int PED_MODEL = 7;
+
+	void KeepCalm(int ped) {
+		Game::Command(0x2AB, { ped, 1, 1, 1, 1, 1 }); // Can't be hurt
 		Game::Command(0x60B, { ped, 65543 }); // Doesn't react to anything
-		Shoot(ped, weapon, target);
 		shooters.push_back(ped);
+	}
+
+	int AddPed(float x, float y) {
+		LoadModels({ PED_MODEL });
+		const int area = At<int>(0xB72914);
+		const int ped = Game::Command(0x9A, { 4, PED_MODEL, x, y, area ? ground.z : Game::GroundZ(x, y) }, true);
+		Game::Command(0x860, { ped, area });
+		KeepCalm(ped);
+		return ped;
+	}
+
+	void AddShooter(float x, float y, Vector target, int weapon) {
+		Shoot(AddPed(x, y), weapon, target);
+	}
+
+	Vector InPicture(float distance, float right) {
+		const Vector forward = { std::cos(view.direction), std::sin(view.direction), 0 };
+		return ground + forward * distance + Vector{ forward.y, -forward.x, 0 } * right;
+	}
+
+	void AddWalker(int weapon, float distance) {
+		const Vector start = InPicture(distance, -distance * 0.7f), end = InPicture(distance, 60.0f), target = InPicture(distance + 25.0f, 0.0f);
+		const int victim = AddPed(target.x, target.y), ped = AddPed(start.x, start.y);
+		Shoot(ped, weapon, target);
+		Game::Command(0x637, { ped, end.x, end.y, Game::GroundZ(end.x, end.y), 4, 0.5f, 0.5f, victim });
+	}
+
+	void AddCar(int weapon, float speed, float distance) {
+		constexpr int CAR_MODEL = 567;
+		LoadModels({ CAR_MODEL, PED_MODEL, WeaponModel(weapon) });
+		// The passenger sits on the side of the camera. He needs some time before he shoots, so the car starts outside of the picture
+		const Vector start = InPicture(distance, -distance - 2.0f * speed), target = InPicture(-20.0f, 10.0f);
+		const int car = Game::Command(0xA5, { CAR_MODEL, start.x, start.y, Game::GroundZ(start.x, start.y) + 1.0f }, true);
+		Game::Command(0x175, { car, view.direction * 57.29578f - 180.0f });
+		KeepCalm(Game::Command(0x129, { car, 4, PED_MODEL }, true));
+		const int ped = Game::Command(0x1C8, { car, 4, PED_MODEL, 0 }, true);
+		KeepCalm(ped);
+		Game::Command(0x1B2, { ped, weapon, 99999 });
+		Game::Command(0x1B9, { ped, weapon });
+		Game::Command(0x713, { ped, -1, -1, target.x, target.y, target.z, 500.0f, 8, 1, 100 });
+		carSpeed = speed;
+		cars.push_back(car);
+	}
+
+	// With the same weapon, so it only aims
+	void CeaseFire() {
+		for (int ped : shooters) {
+			const Vector target = InPicture(60.0f, 0.0f);
+			Game::Command(0x667, { ped, target.x, target.y, target.z, 10'000'000 });
+		}
 	}
 
 	void Gunfight(int count, int weapon, float distance) {
@@ -523,7 +636,10 @@ namespace {
 			if (!count) {
 				for (int ped : shooters)
 					Game::Command(0x9B, { ped });
+				for (int car : cars)
+					Game::Command(0xA6, { car });
 				shooters.clear();
+				cars.clear();
 			}
 			const Vector forward = { std::cos(view.direction), std::sin(view.direction), 0 }, right = { forward.y, -forward.x, 0 };
 			for (int i = 0; i < count; ++i) {
@@ -546,9 +662,17 @@ namespace {
 			return;
 		}
 		int result = -1;
-		GameThread::Run([&] { result = reinterpret_cast<int(__thiscall*)(uintptr_t, int)>(0x619060)(0xC17034, SLOT); });
+		GameThread::Run([&] {
+			At<uint8_t>(Game::MENU + 0x15F) = SLOT; // CLEO saves its part in cs7.sav then, otherwise it overwrites cs0.sav
+			result = reinterpret_cast<int(__thiscall*)(uintptr_t, int)>(0x619060)(0xC17034, SLOT);
+		});
 		isOurs = !result && GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
 		Output::Check(isOurs, "saved");
+	}
+
+	// Some mods have effects far away. The game forgets them when it starts again, but keeps pointers to them, and crashes later
+	void RemoveEffects() {
+		reinterpret_cast<void(__thiscall*)(uintptr_t)>(0x4A12D0)(0xA9AE00);
 	}
 
 	// Like in the menu
@@ -562,7 +686,7 @@ namespace {
 		}
 		Sleep(700);
 		GameThread::Run([] {
-			reinterpret_cast<void(__thiscall*)(uintptr_t)>(0x4A12D0)(0xA9AE00); // Some mods have effects far away, the game would crash because of them
+			RemoveEffects();
 			isLoading = true;
 			At<uint8_t>(0xBA8284) = 0;
 			At<uint8_t>(Game::MENU + 0x15F) = SLOT;
@@ -580,7 +704,10 @@ namespace {
 	void NewGame() {
 		isReady = false;
 		const SkipCutscenes skip;
-		GameThread::Run([] { At<uint8_t>(0xBA67A5) = 1; });
+		GameThread::Run([] {
+			RemoveEffects();
+			At<uint8_t>(0xBA67A5) = 1;
+		});
 		Sleep(1500);
 		Output::Check(WaitUntilPlaying(60.0, IsAtStart), "new game");
 		isReady = true;
@@ -596,6 +723,8 @@ namespace {
 
 		if (command == "place")
 			GoTo(ReadPlace(words));
+		else if (command == "interior")
+			GoInside(int(Number(words, 1)), { Number(words, 2), Number(words, 3), Number(words, 4) }, { "inside", Number(words, 2), Number(words, 3), Number(words, 5, 1.7f), Number(words, 6), Number(words, 7) });
 		else if (command == "look") {
 			view.direction = Number(words, 1);
 			view.up = Number(words, 2, view.up);
@@ -644,6 +773,12 @@ namespace {
 			Gunfight(int(Number(words, 1)), int(Number(words, 2, 31)), Number(words, 3, 12.0f));
 		else if (command == "shooter")
 			GameThread::Run([&] { AddShooter(Number(words, 1), Number(words, 2), { Number(words, 3), Number(words, 4), Number(words, 5) }, int(Number(words, 6, 31))); });
+		else if (command == "walker")
+			GameThread::Run([&] { AddWalker(int(Number(words, 1, 31)), Number(words, 2, 8.0f)); });
+		else if (command == "driveby")
+			GameThread::Run([&] { AddCar(int(Number(words, 1, 28)), Number(words, 2, 8.0f), Number(words, 3, 12.0f)); });
+		else if (command == "ceasefire")
+			GameThread::Run(CeaseFire);
 		else if (command == "player")
 			GameThread::Run([&] { Shoot(Game::Command(0x1F5, { 0 }, true), int(Number(words, 1, 31)), { Number(words, 2), Number(words, 3), Number(words, 4) }); });
 		else if (command == "ini") {
@@ -655,6 +790,17 @@ namespace {
 			if (!variable.address)
 				Output::Check(false, text(1) + " isn't in the .pdb file");
 			GameThread::Run([&] { Symbols::Set(variable, atof(text(2).c_str())); });
+		}
+		else if (command == "write") {
+			const size_t plus = text(1).find('+');
+			const auto module = reinterpret_cast<uintptr_t>(GetModuleHandleA(text(1).substr(0, plus).c_str()));
+			std::string bytes;
+			for (size_t i = 2; i < words.size(); ++i)
+				bytes += char(strtoul(words[i].c_str(), nullptr, 16));
+			if (!module || plus == std::string::npos)
+				Output::Check(false, text(1) + " isn't loaded");
+			else
+				GameThread::Run([&] { WriteCode(module + strtoul(text(1).c_str() + plus + 1, nullptr, 16), bytes.data(), bytes.size()); });
 		}
 		else if (command == "get") {
 			for (size_t i = 1; i < words.size(); ++i)
@@ -683,10 +829,14 @@ namespace {
 		}
 		else if (command == "measure")
 			Measure(text(1), Number(words, 2, 5.0f));
-		else if (command == "profile")
+		else if (command == "profile") {
 			Profiler::Run(text(1), Number(words, 2, 10.0f));
+			Symbols::SaveFunctions(Output::folder + "\\MixSets.functions.tsv");
+		}
 		else if (command == "lists")
 			Lists(text(1));
+		else if (command == "memory")
+			CheckMemory();
 		else if (command == "hide")
 			GameThread::Run([&] {
 				if (!originalVisibility)

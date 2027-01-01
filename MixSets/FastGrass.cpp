@@ -15,9 +15,10 @@ namespace {
 	constexpr size_t MAX_MODEL_MEMORY = 28 << 20; // Together with the other one below 32 MB
 	constexpr size_t MAX_TUFT_MEMORY = 7 << 19;   // 3.5 MB, about 100,000 tufts
 	constexpr float MAX_ERROR = 6.0f / 1080.0f;   // In the strongest wind, of the height of the screen. Half of the vertices have less than a third of it
-	constexpr float MAX_BUILD_TIME = 250.0f;      // Microseconds per frame. A new model takes about 150
+	constexpr double BUILD_SHARE = 0.015;         // Of the time. A new model takes about 150 microseconds
+	constexpr float ORIGINAL_DISTANCE = 100.0f;   // Further away there is only grass with a higher MaxGrassDist, and it fades over 20
 	constexpr uint32_t REUSE_AFTER = 60;          // Frames, as long as there is memory for another model
-	constexpr uint32_t FORGET_AFTER = 600;        // Frames
+	constexpr uint32_t FORGET_AFTER = 10000;      // Milliseconds
 
 	// ---- Structures of the game which aren't in the SDK
 
@@ -68,7 +69,7 @@ namespace {
 		return double(now.QuadPart) * perTick;
 	}
 
-	// The savegame sets the number of the frame, so it can also be lower than before. Then everything is old
+	// The savegame sets the number of the frame and the time, so they can also be lower than before. Then everything is old
 	uint32_t Age(uint32_t lastFrame) { return CTimer::m_FrameCounter - lastFrame; }
 
 	// ---- Models
@@ -91,12 +92,14 @@ namespace {
 		Model* model = nullptr;
 		WindFit wind;
 		float windError = -1.0f; // Negative = not known yet
+		bool isFar = false;      // Only a higher MaxGrassDist has it
 	};
 
 	std::vector<std::unique_ptr<Model>> models;
 	size_t modelMemory = 0;
 
-	double buildTime = 0.0; // In this frame, for everything that is new
+	double buildTime = 0.0, maxBuildTime = 0.0; // Microseconds in this frame, for everything that is new
+	bool isWaiting = false, wasWaiting = false; // Close tufts for their model, in this frame and in the last one
 
 	// Direct3D has a copy of everything
 	size_t MemoryOf(size_t vertices, size_t triangles, size_t texCoordSets) { return vertices * 2 * (16 + 8 * texCoordSets) + triangles * 20 + 512; }
@@ -159,8 +162,19 @@ namespace {
 		RpGeometryDestroy(model.geometry);
 	}
 
+	// The one of the furthest group which is only there with a higher MaxGrassDist
+	Model* FindFarModel(const RpMaterial* material) {
+		Model* furthest = nullptr;
+		for (const std::unique_ptr<Model>& model : models) {
+			if (model->material == material && model->group && model->group->isFar
+				&& (!furthest || Distance(model->group->center, cameraPosition) > Distance(furthest->group->center, cameraPosition)))
+				furthest = model.get();
+		}
+		return furthest;
+	}
+
 	// One which nobody needs at the moment, or a new one. Null if there is no memory left
-	Model* FindModel(const RpGeometry* source) {
+	Model* FindModel(const RpGeometry* source, bool isFar) {
 		const RpMaterial* const material = FirstMesh(source).material;
 		Model* oldest = nullptr;
 		std::unique_ptr<Model>* oldestOther = nullptr; // For another kind of grass
@@ -179,7 +193,7 @@ namespace {
 			return oldest;
 		if (!hasMemory) {
 			if (!oldestOther || Age((*oldestOther)->lastFrame) <= REUSE_AFTER)
-				return nullptr;
+				return isFar ? nullptr : FindFarModel(material);
 			Destroy(**oldestOther);
 			std::swap(*oldestOther, models.back());
 			models.pop_back();
@@ -216,7 +230,7 @@ namespace {
 		std::vector<Tuft> tufts;
 		std::vector<Group> groups;
 		float modelRadius = 0.0f; // Of a tuft, without its scale
-		uint32_t lastFrame = 0;
+		uint32_t lastTime = 0;
 	};
 
 	using Triangles = std::unordered_map<Key, Triangle, HashKey>;
@@ -232,7 +246,7 @@ namespace {
 	void Clear(Triangle& triangle) {
 		for (Group& group : triangle.groups) {
 			if (group.model) {
-				group.model->lastFrame = CTimer::m_FrameCounter - FORGET_AFTER;
+				group.model->lastFrame = CTimer::m_FrameCounter - REUSE_AFTER - 1;
 				group.model->group = nullptr;
 			}
 		}
@@ -243,7 +257,7 @@ namespace {
 	void ForgetOldTriangles() {
 		for (auto i = triangles.begin(); i != triangles.end();) {
 			const auto next = std::next(i);
-			if (Age(i->second.lastFrame) > FORGET_AFTER) {
+			if (CTimer::m_snTimeInMilliseconds - i->second.lastTime > FORGET_AFTER) {
 				Clear(i->second);
 				spareTriangles.push_back(triangles.extract(i));
 			}
@@ -357,9 +371,9 @@ namespace {
 
 	// Gives the group a model with its tufts
 	void Build(Group& group, std::span<const Tuft> tufts, const RpGeometry* source) {
-		Model* const model = FindModel(source);
+		Model* const model = FindModel(source, group.isFar);
 		if (!model) {
-			buildTime = MAX_BUILD_TIME; // No need to look again in this frame
+			buildTime = maxBuildTime; // No need to look again in this frame
 			return;
 		}
 		if (model->group)
@@ -430,7 +444,7 @@ namespace {
 	}
 
 	// Strongest: of this weather, it decides if the model looks the same. So that only changes when the camera moves, and not with every gust
-	void DrawGroup(RpAtomic* atomic, Group& group, const Triangle& triangle, float wind, float strongestWind, float tuftRadius) {
+	void DrawGroup(RpAtomic* atomic, Group& group, const Triangle& triangle, float wind, float strongestWind, float tuftRadius, bool isFarTriangle) {
 		if (!IsVisible(group.center, group.radius + tuftRadius))
 			return;
 		const std::span<const Tuft> tufts(triangle.tufts.data() + group.first, group.count);
@@ -438,12 +452,14 @@ namespace {
 		if (distance < (std::max)(closeDistance - 2.0f, 0.5f))
 			return DrawTufts(atomic, tufts, wind);
 
+		const bool isFar = group.isFar = isFarTriangle && distance > ORIGINAL_DISTANCE; // A large triangle also has close tufts
 		const float screenHeight = 2.0f * (*static_cast<RwCamera**>(RwEngineInstance))->viewWindow.y * distance;
 		const float maxError = MAX_ERROR * screenHeight;
-		auto looksTheSame = [&] { return group.windError >= 0.0f && group.windError * strongestWind <= maxError; };
+		auto looksTheSame = [&] { return group.windError >= 0.0f && (isFar || group.windError * strongestWind <= maxError); };
 
 		const bool needsTime = group.windError < 0.0f || (!group.model && looksTheSame());
-		const bool hasTime = buildTime < MAX_BUILD_TIME;
+		const bool hasTime = buildTime < maxBuildTime && !(isFar && wasWaiting);
+		isWaiting = isWaiting || (needsTime && !hasTime && !isFar);
 		const double start = needsTime && hasTime ? Microseconds() : 0.0;
 		if (needsTime && hasTime) {
 			if (group.windError < 0.0f) {
@@ -457,7 +473,7 @@ namespace {
 
 		if (group.model && looksTheSame())
 			DrawModel(atomic, group, wind);
-		else
+		else if (!isFar)
 			DrawTufts(atomic, tufts, wind);
 
 		if (needsTime && hasTime) // The first time it is drawn belongs to it
@@ -469,7 +485,11 @@ namespace {
 		if (lastFrame == CTimer::m_FrameCounter)
 			return;
 		lastFrame = CTimer::m_FrameCounter;
+		static double lastStart = 0.0;
+		const double start = Microseconds();
+		maxBuildTime = std::clamp((start - std::exchange(lastStart, start)) * BUILD_SHARE, 100.0, 1000.0);
 		buildTime = 0.0;
+		wasWaiting = std::exchange(isWaiting, false);
 		if (lastFrame % 64 == 0)
 			ForgetOldTriangles();
 	}
@@ -480,16 +500,17 @@ namespace {
 			return; // The original loop does it
 
 		const float wind = windBending * plants->bending;
+		const bool isFar = Distance(plants->center, cameraPosition) > ORIGINAL_DISTANCE + 20.0f;
 		const float firstRandom = Random();
 		if (Triangle* const triangle = FindTriangle(*plants, firstRandom, atomic->geometry)) {
-			triangle->lastFrame = CTimer::m_FrameCounter;
+			triangle->lastTime = CTimer::m_snTimeInMilliseconds;
 			const float strongestWind = (std::max)(StrongestWind(), std::fabs(windBending)) * std::fabs(plants->bending);
 			const float scale = (std::max)(plants->width + plants->widthVariation, plants->height + plants->heightVariation);
 			const float tuftRadius = triangle->modelRadius * (scale + 1.5f * strongestWind * (1.0f + plants->bendingVariation));
 			for (Group& group : triangle->groups)
-				DrawGroup(atomic, group, *triangle, wind, strongestWind, tuftRadius);
+				DrawGroup(atomic, group, *triangle, wind, strongestWind, tuftRadius, isFar);
 		}
-		else {
+		else if (!isFar) {
 			static std::vector<Tuft> tufts;
 			tufts.clear();
 			MakeTufts(*plants, firstRandom, tufts);

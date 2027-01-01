@@ -1750,7 +1750,7 @@ void MixSets::ReadIni()
 		static const float originalMinGrassDist = minGrassDist, originalMaxGrassDist = maxGrassDist;
 		const bool changesGrassDist = !inSAMP || dtSAMP;
 		minGrassDist = changesGrassDist && ReadIniFloat(ini, &lg, "Densities", "MinGrassDist", &f) ? f : originalMinGrassDist;
-		maxGrassDist = changesGrassDist && ReadIniFloat(ini, &lg, "Densities", "MaxGrassDist", &f) ? f : originalMaxGrassDist;
+		maxGrassDist = changesGrassDist && ReadIniFloat(ini, &lg, "Densities", "MaxGrassDist", &f) ? (std::min)(f, 150.0f) : originalMaxGrassDist; // See ProcObjects.cpp
 		G_FastGrass = ReadIniBool(ini, &lg, "Densities", "FastGrass");
 		FastGrass::Setup();
 

@@ -18,12 +18,15 @@
 	Creating a model is slow, so they are never thrown away. The one which wasn't drawn for the longest time gets other
 	tufts: all models of one kind of grass differ only in the places of their vertices, and those can be replaced without
 	building anything again. There is a limit for the time per frame, and for the memory. What has no model yet is drawn
-	one by one.
+	one by one. But not where only a MaxGrassDist of more than 100 has grass: that would be too slow after a teleport or a
+	fast turn, so it appears when its models are ready. The closer ones get theirs first, and without free memory they take
+	those of the far ones.
 
 	RenderWare puts models into shared vertex buffers of at least the size at 0x8E2414, 128 KB. To replace the vertices of
 	one, Direct3D has to wait until the others in its buffer are drawn. That took 20 times as long, so while a model of
 	FastGrass is drawn the size is 1, and it gets a buffer of its own. Unless there is still room in an existing one, then
-	RenderWare takes that.
+	RenderWare takes that. It also keeps the buffers of models which were thrown away, for others with the same vertex size.
+	That only matters for the limit of the memory if a mod has grass models of different sizes.
 */
 class FastGrass {
 public:

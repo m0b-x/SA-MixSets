@@ -17,6 +17,7 @@
 #include "CTheScripts.h"
 #include "CWeather.h"
 #include "CWorld.h"
+#include "Fx_c.h"
 #include <game_sa\common.h>
 #include <algorithm>
 #include <bit>
@@ -30,6 +31,7 @@
 
 namespace {
 	constexpr float GRASS_DISTANCE = 100.0f;  // Of the original game, for grass and for objects
+	constexpr float MAX_GRASS_DISTANCE = 170.0f; // For MaxGrassDist = 150
 	constexpr float FADE_DISTANCE = 20.0f;    // Objects are still visible this far behind their draw distance
 	constexpr float KEEP_DISTANCE = 10.0f;    // Triangles are removed this much later, so they don't come and go at the border
 	constexpr float COL_AREA_MARGIN = 120.0f; // The game has already added this to the areas of the collision files
@@ -89,6 +91,7 @@ namespace {
 	};
 	static_assert(sizeof(FaceGroup) == 0x1C);
 
+	const float& maxGrassDist = *reinterpret_cast<const float*>(0x8D132C);
 	int& numMatrices = *reinterpret_cast<int*>(0xBB7CB0);
 	uint16_t& numTempObjects = *reinterpret_cast<uint16_t*>(0xBB4A70);
 	CPool<CPtrNodeSingleLink>*& ptrNodeSinglePool = *reinterpret_cast<CPool<CPtrNodeSingleLink>**>(0xB74484); // Declared in CPools, but missing in its .cpp
@@ -144,7 +147,7 @@ namespace {
 
 	float availableDistance = 1.0f; // Part of the setting, less if there are too many objects
 	float drawDistance, nearDistance;
-	float objectDistance;
+	float objectDistance, grassDistance;
 	float searchDistance, searchDistanceSquared; // To the map models with the triangles for the objects
 	float zoom; // Of the camera or a sniper rifle, 1 = none
 
@@ -461,11 +464,21 @@ namespace {
 		}
 	}
 
+	// As far as it is drawn, see CPlantMgr::Render and CGrassRenderer::DrawTriPlants
+	float GrassDistance() {
+		const int quality = g_fx.GetFxQuality();
+		if (quality == FXQUALITY_LOW || injector::ReadMemory<uint8_t>(0x5DBAE0) == 0xC3) // NoGrass
+			return GRASS_DISTANCE;
+		const float share = quality == FXQUALITY_MEDIUM ? **reinterpret_cast<const float* const*>(0x5DAD88 + 2) : 1.0f;
+		return std::clamp(maxGrassDist * share + 20.0f, GRASS_DISTANCE, MAX_GRASS_DISTANCE); // It fades out over 20 units
+	}
+
 	void UpdateDistances() {
 		drawDistance = (std::min)(MixSets::G_ProcObjDrawDist, RendererDistance() - FADE_DISTANCE);
 		nearDistance = (std::min)(drawDistance, GRASS_DISTANCE);
 		drawDistance = (std::max)(drawDistance * availableDistance, nearDistance);
 		objectDistance = CreationDistance(drawDistance);
+		grassDistance = GrassDistance();
 		searchDistance = (std::max)(objectDistance + 40.0f, 340.0f); // The camera moves until the next search
 		searchDistanceSquared = searchDistance * searchDistance;
 		zoom = (std::max)(TheCamera.m_fLODDistMultiplier / CRenderer::ms_lodDistScale, 1.0f);
@@ -954,7 +967,7 @@ namespace {
 	}
 
 	void UpdateTriangles(CPlantColEntEntry* entry, const CVector& camera, int turn) {
-		const float keepPlants = GRASS_DISTANCE + KEEP_DISTANCE;
+		const float keepPlants = grassDistance + KEEP_DISTANCE;
 
 		for (int i = turn == ALL_TRIANGLES ? 0 : turn; i < entry->m_nNumTris; i += turn == ALL_TRIANGLES ? 1 : 8) {
 			CPlantLocTri*& triangle = entry->m_LocTriArray[i];
@@ -967,15 +980,22 @@ namespace {
 				triangle->m_createsObjects = true; // It can be from a time when all objects of this ground were turned off
 			bool keep;
 			if (triangle->m_createsObjects) {
-				const float keepObjects = surface.objectDistance + KEEP_DISTANCE;
 				if (triangle->m_createsPlants) {
 					if (distance >= keepPlants * keepPlants)
 						RemovePlants(triangle);
 				}
-				else if (distance < GRASS_DISTANCE * GRASS_DISTANCE && surface.plants)
+				else if (distance < grassDistance * grassDistance && surface.plants)
 					AddPlants(triangle);
 
+				// Where the grass is further away than the objects, they still come and go at their own distance
+				const bool isNew = grassDistance > GRASS_DISTANCE && triangle->m_createsPlants && !triangle->m_createdObjects;
+				const float keepObjects = surface.objectDistance + (isNew ? 0.0f : KEEP_DISTANCE);
 				keep = distance < keepObjects * keepObjects;
+				if (!keep && triangle->m_createsPlants) {
+					if (triangle->m_createdObjects)
+						RemoveObjects(triangle);
+					continue;
+				}
 				if (keep && (!triangle->m_createdObjects || triangle->m_pad & SOLIDS_MISSING))
 					AddObjects(triangle, distance, camera);
 				else if (keep)
@@ -1013,7 +1033,7 @@ namespace {
 				vertex = transform(vertex);
 
 			const float distance = TriangleDistanceSquared(v[0], v[1], v[2], camera);
-			plants = plants && distance < GRASS_DISTANCE * GRASS_DISTANCE;
+			plants = plants && distance < grassDistance * grassDistance;
 			objects = objects && distance < reach * reach;
 			if (!plants && !objects)
 				continue;
@@ -1068,7 +1088,7 @@ namespace {
 		const auto* groups = reinterpret_cast<const FaceGroup*>(end);
 		for (int i = 1; i <= numGroups; ++i) {
 			const FaceGroup& group = groups[-i];
-			if (IsInReach(group, transform, *camera, objectDistance))
+			if (IsInReach(group, transform, *camera, (std::max)(objectDistance, grassDistance)))
 				AddTriangles(entry, collision, transform, *camera, turn, group.first, group.last);
 		}
 		return true;
@@ -1151,7 +1171,7 @@ namespace {
 
 	// CColStore::LoadCollision, once per frame. It loads what is marked as required, and removes the rest
 	void __cdecl LoadCollision(CVector position, int ignorePlayerVehicle) {
-		const float reach = IsEnabled() ? objectDistance - COL_AREA_MARGIN : 0.0f;
+		const float reach = IsEnabled() ? (std::max)(objectDistance, grassDistance) - COL_AREA_MARGIN : 0.0f;
 		if (reach > 0.0f && CGame::currArea == 0) {
 			CColPool* const pool = CColStore::ms_pColPool;
 			for (int i = 1; i < pool->m_nSize; ++i) {

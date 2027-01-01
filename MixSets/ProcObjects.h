@@ -7,8 +7,8 @@
 	More draw distance for their models isn't enough, the objects don't exist yet that far away. In the way are:
 	  - Collision files are only loaded about 120 units around their area: LoadCollision also asks for the ones in reach.
 	  - Triangles are only used within 100 units: ProcessEntity does it instead, with its own distance for objects.
-	    Grass stays at 100, it uses the same triangles and would only cost performance. So does the sea floor, unless
-	    the camera is under water.
+	    Grass uses the same triangles, but has a distance of its own: 100, or up to 170 if it is drawn further than 80.
+	    The sea floor stays at 100, unless the camera is under water.
 	  - The lists of triangles, map models and objects are short: they grow when they are empty. Open Limit Adjuster
 	    makes them longer in the same way, then nothing is left to do here.
 	  - Only 200 objects can stand on slopes, the game has few matrices: more are added to its list.

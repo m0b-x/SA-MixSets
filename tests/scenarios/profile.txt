@@ -1,0 +1,35 @@
+# Where the time goes. For each .samples file: python tests/profile.py <folder>/NAME.samples --game functions.tsv --map MixSets.asi=MixSets.map
+place woods
+settle
+measure woods 2
+profile woods 10
+
+place desert
+settle
+measure desert 2
+profile desert 10
+
+place mountain
+settle
+measure mountain 2
+profile mountain 10
+
+place city
+settle
+measure city 2
+traffic 3 3
+wait 20
+shot traffic
+measure traffic 3
+profile traffic 10
+traffic 0 0
+
+place sand
+settle
+measure before-gunfight 2
+gunfight 10 31 12
+wait 3
+shot gunfight
+measure gunfight 3
+profile gunfight 10
+gunfight 0

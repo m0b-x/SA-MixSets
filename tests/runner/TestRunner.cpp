@@ -17,13 +17,14 @@
 //   shooter X Y TARGETX TARGETY TARGETZ WEAPON      One more ped that shoots
 //   player WEAPON TARGETX TARGETY TARGETZ           The player shoots
 // Settings
-//   ini KEY=VALUE ...                   Changes the ini and reloads it. !KEY removes the line, SECTION/KEY=VALUE also works
+//   ini KEY=VALUE ...                   Changes the ini and reloads it. !KEY removes the line, SECTION/KEY=VALUE also adds one
 //   set VARIABLE VALUE                  A variable of MixSets, needs MIXSETS_TEST_PDB. Or a float of the game, like 0x8D132C
 //   get VARIABLE ...
 // Savegames. They use slot 8, and fail if there is one already
 //   save, load, newgame
 // Results
 //   wait SECONDS, settle [SECONDS]      Settle: until nothing is loaded or created anymore, but not longer than this
+//   alttab [SECONDS]                    Another window is in the foreground. Without window mods, Direct3D loses its device by that
 //   shot NAME[.png]                     Picture, a .jpg without ending
 //   measure NAME SECONDS                Frame times in milliseconds
 //   profile NAME SECONDS                For tests/profile.py
@@ -428,6 +429,31 @@ namespace {
 		});
 	}
 
+	void AltTab(float seconds) {
+		char path[MAX_PATH] = "";
+		GetModuleFileNameA(GetModuleHandleA("TestRunner.dll"), path, MAX_PATH);
+		const std::string launcher = std::string(path).substr(0, std::string(path).rfind('\\')) + "\\Launcher.exe";
+		std::string command = '"' + launcher + "\" --other-window " + std::to_string(int(seconds * 1000.0f)) + ' ' + std::to_string(reinterpret_cast<uintptr_t>(GameThread::window));
+		STARTUPINFOA startup = { sizeof(startup) };
+		PROCESS_INFORMATION other = {};
+		DWORD result = 1;
+		if (CreateProcessA(launcher.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &other)) {
+			AllowSetForegroundWindow(other.dwProcessId);
+			WaitForSingleObject(other.hProcess, 60'000);
+			GetExitCodeProcess(other.hProcess, &result);
+			CloseHandle(other.hThread);
+			CloseHandle(other.hProcess);
+		}
+		const bool isPlaying = WaitUntilPlaying(20.0, [] {
+			if (Game::IsMenuOpen())
+				At<uint8_t>(Game::MENU + 0x32) = 1; // The game pauses
+			return true;
+		});
+		Output::Check(!result && isPlaying && GetForegroundWindow() == GameThread::window, "alttab");
+		const D3DPRESENT_PARAMETERS& screen = At<D3DPRESENT_PARAMETERS>(0xC9C040);
+		Output::Write("after alttab: %ux%u, windowed %d\n", screen.BackBufferWidth, screen.BackBufferHeight, screen.Windowed);
+	}
+
 	// ---- Ini
 
 	// Types the cheat of the ini
@@ -648,6 +674,8 @@ namespace {
 			Sleep(DWORD(Number(words, 1, 1.0f) * 1000.0f));
 		else if (command == "settle")
 			Settle(Number(words, 1, 12.0f));
+		else if (command == "alttab")
+			AltTab(Number(words, 1, 3.0f));
 		else if (command == "shot") {
 			const std::string name = text(1).ends_with(".png") ? text(1) : text(1) + ".jpg";
 			if (!Screenshot::Take(Output::folder + "\\" + name))

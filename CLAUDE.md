@@ -37,6 +37,7 @@ Release links `plugin.lib` and Debug links `plugin_d.lib`, both from `%PLUGIN_SD
 - `tests\run.ps1 <scenario> -Ini KEY=VALUE,KEY=VALUE` starts the game without the intro, runs a text file with commands in it (places, settings, savegames, pictures, frame times, comparisons of all procedural objects) and closes it, also after a crash. Everything it changes is restored afterwards. The commands are at the top of `tests/runner/TestRunner.cpp`, the scenarios in `tests/scenarios/`.
   - `-Asi <file>` tests another build than the installed one. With its `.pdb` next to it, scenarios can also read and change variables of MixSets. Set `LINK=/DEBUG:FULL` for that and delete the `IntDir` first, after a partial build the `.pdb` is incomplete.
   - `-Without` and `-Only` leave out folders of modloader, without changing its settings.
+- `tests\frametimes.py` summarizes the `measure` commands of one or more runs, `tests\scenarios\baseline*.txt` are the places for that. Nothing else may use the CPU meanwhile.
 - `tests\profile.py` shows which functions of the game, the mods and the driver take the time, from the file of a `profile` command.
 
 ## Code layout

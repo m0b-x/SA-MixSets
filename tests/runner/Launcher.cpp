@@ -6,7 +6,25 @@
 #include <cstdlib>
 #include <string>
 
+// For the command "alttab": a window of another program is in the foreground for a while, then the one of the game again
+int ShowOtherWindow(int milliseconds, HWND game) {
+	const HWND window = CreateWindowExA(WS_EX_TOPMOST, "STATIC", "MixSets test", WS_POPUP | WS_VISIBLE, 100, 100, 300, 100, nullptr, nullptr, nullptr, nullptr);
+	SetForegroundWindow(window);
+	bool wasInFront = false;
+	for (const DWORD end = GetTickCount() + milliseconds; int(end - GetTickCount()) > 0; Sleep(20)) {
+		for (MSG message; PeekMessageA(&message, nullptr, 0, 0, PM_REMOVE);)
+			DispatchMessageA(&message);
+		wasInFront |= GetForegroundWindow() == window;
+	}
+	if (IsIconic(game))
+		ShowWindowAsync(game, SW_RESTORE);
+	SetForegroundWindow(game);
+	return wasInFront ? 0 : 1;
+}
+
 int main(int argc, char** argv) {
+	if (argc == 4 && !strcmp(argv[1], "--other-window"))
+		return ShowOtherWindow(atoi(argv[2]), reinterpret_cast<HWND>(strtoul(argv[3], nullptr, 10)));
 	if (argc < 4)
 		return 5;
 	const std::string folder = argv[1], dll = argv[2], exe = folder + "\\gta_sa.exe";

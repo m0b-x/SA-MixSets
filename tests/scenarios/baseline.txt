@@ -1,0 +1,154 @@
+# Frame times with different distances of the procedural objects, standing still and while flying over the woods
+# Start it twice without anything else running, then: python tests/frametimes.py <folder>/result.txt ...
+# hide: they exist, but aren't drawn further away than this. That is the most which can be saved there
+
+place woods
+hide 0
+ini ProcObjDrawDist=500
+settle
+measure woods-500 2.5
+hide 250
+settle
+measure woods-500-hide250 2.5
+hide 150
+settle
+measure woods-500-hide150 2.5
+hide 100
+settle
+measure woods-500-hide100 2.5
+hide 0
+ini ProcObjDrawDist=280
+settle
+measure woods-280 2.5
+hide 0
+ini ProcObjDrawDist=100
+settle
+measure woods-100 2.5
+hide 0
+ini ProcObjDrawDist=100
+settle
+measure woods-100 2.5
+hide 0
+ini ProcObjDrawDist=280
+settle
+measure woods-280 2.5
+ini ProcObjDrawDist=500
+hide 100
+settle
+measure woods-500-hide100 2.5
+hide 150
+settle
+measure woods-500-hide150 2.5
+hide 250
+settle
+measure woods-500-hide250 2.5
+hide 0
+ini ProcObjDrawDist=500
+settle
+measure woods-500 2.5
+hide 0
+
+place desert
+hide 0
+ini ProcObjDrawDist=500
+settle
+measure desert-500 2.5
+hide 250
+settle
+measure desert-500-hide250 2.5
+hide 150
+settle
+measure desert-500-hide150 2.5
+hide 100
+settle
+measure desert-500-hide100 2.5
+hide 0
+ini ProcObjDrawDist=280
+settle
+measure desert-280 2.5
+hide 0
+ini ProcObjDrawDist=100
+settle
+measure desert-100 2.5
+hide 0
+ini ProcObjDrawDist=100
+settle
+measure desert-100 2.5
+hide 0
+ini ProcObjDrawDist=280
+settle
+measure desert-280 2.5
+ini ProcObjDrawDist=500
+hide 100
+settle
+measure desert-500-hide100 2.5
+hide 150
+settle
+measure desert-500-hide150 2.5
+hide 250
+settle
+measure desert-500-hide250 2.5
+hide 0
+ini ProcObjDrawDist=500
+settle
+measure desert-500 2.5
+hide 0
+
+place mountain
+hide 0
+ini ProcObjDrawDist=500
+settle
+measure mountain-500 2.5
+hide 250
+settle
+measure mountain-500-hide250 2.5
+hide 150
+settle
+measure mountain-500-hide150 2.5
+hide 100
+settle
+measure mountain-500-hide100 2.5
+hide 0
+ini ProcObjDrawDist=280
+settle
+measure mountain-280 2.5
+hide 0
+ini ProcObjDrawDist=100
+settle
+measure mountain-100 2.5
+hide 0
+ini ProcObjDrawDist=100
+settle
+measure mountain-100 2.5
+hide 0
+ini ProcObjDrawDist=280
+settle
+measure mountain-280 2.5
+ini ProcObjDrawDist=500
+hide 100
+settle
+measure mountain-500-hide100 2.5
+hide 150
+settle
+measure mountain-500-hide150 2.5
+hide 250
+settle
+measure mountain-500-hide250 2.5
+hide 0
+ini ProcObjDrawDist=500
+settle
+measure mountain-500 2.5
+hide 0
+
+ini ProcObjDrawDist=500
+fly woods 4.04 60 7 fly-500
+ini ProcObjDrawDist=280
+fly woods 4.04 60 7 fly-280
+ini ProcObjDrawDist=100
+fly woods 4.04 60 7 fly-100
+ini ProcObjDrawDist=100
+fly woods 4.04 60 7 fly-100
+ini ProcObjDrawDist=280
+fly woods 4.04 60 7 fly-280
+ini ProcObjDrawDist=500
+fly woods 4.04 60 7 fly-500

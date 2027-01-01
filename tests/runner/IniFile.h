@@ -26,13 +26,14 @@ public:
 		return line.exists ? text.substr(line.value, line.valueEnd - line.value) : "";
 	}
 
-	// KEY=VALUE or SECTION/KEY=VALUE, and !KEY removes the line. Returns false if there is no such line
+	// KEY=VALUE, and !KEY removes the line. SECTION/KEY=VALUE also adds a line. Returns false if that isn't possible
 	bool Change(const std::string& change) {
 		const bool isRemoved = change[0] == '!';
 		const size_t equals = change.find('=');
-		const Line line = Find(isRemoved ? change.substr(1) : change.substr(0, equals));
+		const std::string key = isRemoved ? change.substr(1) : change.substr(0, equals);
+		const Line line = Find(key);
 		if (!line.exists)
-			return isRemoved;
+			return isRemoved || Add(key, change.substr(equals + 1));
 		if (isRemoved)
 			text.erase(line.begin, (std::min)(text.find_first_not_of("\r\n", line.end), text.size()) - line.begin);
 		else
@@ -42,6 +43,15 @@ public:
 
 private:
 	std::string path, text;
+
+	bool Add(const std::string& key, const std::string& value) {
+		const size_t slash = key.find('/');
+		const size_t section = slash == std::string::npos ? slash : text.find("[" + key.substr(0, slash) + "]");
+		if (section == std::string::npos)
+			return false;
+		text.insert((std::min)(text.find_first_of("\r\n", section), text.size()), "\r\n" + key.substr(slash + 1) + " = " + value);
+		return true;
+	}
 
 	struct Line {
 		bool exists = false;

@@ -1,0 +1,43 @@
+# What the grass of plants.dat costs. Start it with: -Ini ProcObjDrawDist=500. Then: python tests/frametimes.py <folder>/result.txt
+
+place grass
+ini NoGrass=1
+settle
+measure grass-without 2.5
+ini NoGrass=0
+settle
+measure grass-with 2.5
+ini NoGrass=0
+settle
+measure grass-with 2.5
+ini NoGrass=1
+settle
+measure grass-without 2.5
+
+place flint
+ini NoGrass=1
+settle
+measure flint-without 2.5
+ini NoGrass=0
+settle
+measure flint-with 2.5
+ini NoGrass=0
+settle
+measure flint-with 2.5
+ini NoGrass=1
+settle
+measure flint-without 2.5
+
+place woods
+ini NoGrass=1
+settle
+measure woods-without 2.5
+ini NoGrass=0
+settle
+measure woods-with 2.5
+ini NoGrass=0
+settle
+measure woods-with 2.5
+ini NoGrass=1
+settle
+measure woods-without 2.5

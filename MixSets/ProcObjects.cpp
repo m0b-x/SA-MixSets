@@ -2,6 +2,7 @@
 #include "MixSets.h"
 #include "GamePatch.h"
 #include "ProcObjPlacement.h"
+#include "RendererHooks.h"
 #include "CCamera.h"
 #include "CColStore.h"
 #include "CGame.h"
@@ -114,7 +115,6 @@ namespace {
 	using ScatterFunction = int(__thiscall*)(ProcSurfaceInfo*, CPlantLocTri*);
 	using AddObjectFunction = ProcObjectItem*(__thiscall*)(ProcSurfaceInfo*, CVector, CVector, int);
 	using LoadCollisionFunction = void(__cdecl*)(CVector, int);
-	using VisibilityFunction = int(__cdecl*)(CEntity*, float*);
 	using FadeFunction = int(__cdecl*)(CBaseModelInfo*, CEntity*, float);
 
 	InitFunction originalInit;
@@ -124,7 +124,6 @@ namespace {
 	ScatterFunction originalScatter = reinterpret_cast<ScatterFunction>(0x5A3850);
 	AddObjectFunction originalAddObject = reinterpret_cast<AddObjectFunction>(0x5A32D0);
 	LoadCollisionFunction originalLoadCollision;
-	VisibilityFunction originalVisibility;
 	FadeFunction originalFade;
 
 	float DistanceSquared(const CVector& a, const CVector& b) {
@@ -1190,16 +1189,19 @@ namespace {
 		return MixSets::bOLA || CRenderer::ms_nNoOfVisibleEntities < 700;
 	}
 
-	// CRenderer::SetupEntityVisibility
-	int __cdecl SetupVisibility(CEntity* entity, float* distance) {
-		if (!entity->bIsProcObject || !IsEnabled() || !HasRoomForMore())
-			return originalVisibility(entity, distance);
+	float GetDrawDistance(const CEntity* entity) {
+		return DrawDistance(GetModel(entity->m_nModelIndex), entity);
+	}
+
+	int SetupVisibility(CEntity* entity, float* distance) {
+		if (!HasRoomForMore())
+			return RendererHooks::SetupEntityVisibility(entity, distance);
 		CBaseModelInfo* const model = GetModel(entity->m_nModelIndex);
 		const float ownDistance = DrawDistance(model, entity), end = ownDistance + FADE_DISTANCE;
 		if (DistanceSquared(entity->GetPosition(), CRenderer::ms_vecCameraPosition) >= end * end)
 			return 0; // Invisible. The game finds that out too, but not as fast
 		const DrawDistanceOverride override(model, ownDistance);
-		return originalVisibility(entity, distance);
+		return RendererHooks::SetupEntityVisibility(entity, distance);
 	}
 
 	// CVisibilityPlugins::CalculateFadingAtomicAlpha
@@ -1299,7 +1301,7 @@ void ProcObjects::Setup() {
 
 	static bool installed = false;
 	if (IsEnabled() && !installed) {
-		if (!AreCalls({ 0x53C159, 0x5DCF87, 0x5DD023, 0x40E8FD, 0x40E855, 0x554937, 0x732B92 }) || !HookRestart() || !HookAddObject()) {
+		if (!AreCalls({ 0x53C159, 0x5DCF87, 0x5DD023, 0x40E8FD, 0x40E855, 0x732B92 }) || !RendererHooks::HookVisibility() || !HookRestart() || !HookAddObject()) {
 			MixSets::lg << "ProcObjDrawDist is ignored, another mod already changes the procedural objects" << "\n";
 			MixSets::G_ProcObjDrawDist = -1.0f;
 		}
@@ -1310,7 +1312,6 @@ void ProcObjects::Setup() {
 			RedirectCall(0x5DD023, originalProcessEntity, ProcessEntity);
 			RedirectCall(0x40E8FD, originalLoadCollision, LoadCollision);
 			RedirectCall(0x40E855, originalLoadCollision, LoadCollision); // While a remote-controlled vehicle is used
-			RedirectCall(0x554937, originalVisibility, SetupVisibility);
 			RedirectCall(0x732B92, originalFade, CalculateFade);
 		}
 	}
@@ -1323,6 +1324,8 @@ void ProcObjects::Setup() {
 		ReadSurfaces();
 		UpdateDistances();
 	}
+	RendererHooks::setupVisibility = IsEnabled() ? SetupVisibility : nullptr;
+	RendererHooks::drawDistance = IsEnabled() ? GetDrawDistance : nullptr;
 	noMatrixLimit.Set(IsEnabled());
 	moreMapModels.Set(IsEnabled());
 

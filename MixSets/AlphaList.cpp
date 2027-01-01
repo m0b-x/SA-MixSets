@@ -1,5 +1,6 @@
 #include "AlphaList.h"
 #include "MixSets.h"
+#include "RendererHooks.h"
 #include <algorithm>
 #include <vector>
 
@@ -39,15 +40,8 @@ namespace {
 		previous->next = link;
 	}
 
-	// ---- Original functions
-
 	using InsertFunction = Link*(__thiscall*)(List*, const AlphaObject*);
-	using ScanFunction = void(__cdecl*)();
-
 	InsertFunction originalInsert;
-	ScanFunction originalScan;
-
-	// ----
 
 	bool isScanning = false;
 	List* unsortedList = nullptr;
@@ -102,12 +96,13 @@ namespace {
 		list->usedTail.previous = previous;
 	}
 
-	// CRenderer::ScanWorld. It clears the list, then it adds everything visible
-	void __cdecl ScanWorld() {
-		isScanning = MixSets::G_FastAlphaSort;
-		originalScan();
-		isScanning = false;
+	// The game clears the list, then it adds everything visible
+	void OnScanStart() {
+		isScanning = true;
+	}
 
+	void OnScanEnd() {
+		isScanning = false;
 		if (unsortedList) {
 			Sort(unsortedList);
 			unsortedList = nullptr;
@@ -116,16 +111,18 @@ namespace {
 }
 
 void AlphaList::Setup() {
+	constexpr uintptr_t INSERT_CALL = 0x7345F2;
 	static bool installed = false;
-	if (!MixSets::G_FastAlphaSort || installed)
-		return;
-
-	constexpr uintptr_t INSERT_CALL = 0x7345F2, SCAN_CALL = 0x5558DD;
-	if (injector::ReadMemory<uint8_t>(INSERT_CALL, true) != 0xE8 || injector::ReadMemory<uint8_t>(SCAN_CALL, true) != 0xE8) {
-		MixSets::lg << "FastAlphaSort is ignored, another mod already changes the list of transparent objects" << "\n";
-		return;
+	if (MixSets::G_FastAlphaSort && !installed) {
+		if (injector::ReadMemory<uint8_t>(INSERT_CALL, true) == 0xE8 && RendererHooks::HookScan()) {
+			installed = true;
+			originalInsert = reinterpret_cast<InsertFunction>(injector::MakeCALL(INSERT_CALL, Insert, true).as_int());
+		}
+		else
+			MixSets::lg << "FastAlphaSort is ignored, another mod already changes the list of transparent objects" << "\n";
 	}
-	installed = true;
-	originalInsert = reinterpret_cast<InsertFunction>(injector::MakeCALL(INSERT_CALL, Insert, true).as_int());
-	originalScan = reinterpret_cast<ScanFunction>(injector::MakeCALL(SCAN_CALL, ScanWorld, true).as_int());
+
+	const bool isOn = MixSets::G_FastAlphaSort && installed;
+	RendererHooks::beforeScan = isOn ? OnScanStart : nullptr;
+	RendererHooks::afterScan = isOn ? OnScanEnd : nullptr;
 }

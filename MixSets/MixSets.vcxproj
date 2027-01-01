@@ -120,6 +120,7 @@
     <ClCompile Include="FrameEffects.cpp" />
     <ClCompile Include="GamePatch.cpp" />
     <ClCompile Include="ProcObjects.cpp" />
+    <ClCompile Include="RendererHooks.cpp" />
     <ClCompile Include="Roadsigns.cpp" />
     <ClCompile Include="WeaponAnims.cpp" />
     <ClCompile Include="MixSets.cpp" />
@@ -139,6 +140,7 @@
     <ClInclude Include="GamePatch.h" />
     <ClInclude Include="ProcObjects.h" />
     <ClInclude Include="ProcObjPlacement.h" />
+    <ClInclude Include="RendererHooks.h" />
     <ClInclude Include="OmpClientExit.h" />
     <ClInclude Include="Roadsigns.h" />
     <ClInclude Include="WeaponAnims.h" />

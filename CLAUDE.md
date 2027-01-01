@@ -51,6 +51,7 @@ Release links `plugin.lib` and Debug links `plugin_d.lib`, both from `%PLUGIN_SD
   - `GunflashLimits.h` decides what `GunflashOptimize` skips, without game dependencies. Emitters often create a single particle, so lowering only the rate of an effect makes parts of it disappear; see `ReduceParticles` in `WeaponFx.cpp`.
 - `MixSets/FrameEffects.cpp`: effects which the game counts in frames (drunk camera and steering, lightning).
 - `MixSets/GamePatch.cpp`: replaces code of the game for an ini option, and undoes it on reload without touching the changes of other mods. Use it for new options instead of `WriteMemory` or `MakeNOP`; most old options don't use it yet.
+- `MixSets/RendererHooks.cpp`: the two calls of the renderer that several modules need, with a slot for each of them. No features of its own.
 - `MixSets/AlphaList.cpp`: faster sorting of transparent objects. The original takes four times as long for twice the objects.
 - `MixSets/ProcObjects.cpp`: draw distance of the procedural objects (procobj.dat), the density of each group of them, and `ProcObjNaturalPlacement`. The comment in `ProcObjects.h` lists the limits of the game that are in the way.
   - `ProcObjPlacement.h` is the placement itself, without game dependencies. The same triangle must always get the same objects.

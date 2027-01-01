@@ -118,6 +118,7 @@
     <ClCompile Include="IMFX\Gunflashes.cpp" />
     <ClCompile Include="IMFX\WeaponFx.cpp" />
     <ClCompile Include="AlphaList.cpp" />
+    <ClCompile Include="FastGrass.cpp" />
     <ClCompile Include="FrameEffects.cpp" />
     <ClCompile Include="GamePatch.cpp" />
     <ClCompile Include="ProcObjects.cpp" />
@@ -139,8 +140,10 @@
     <ClInclude Include="IniReader\IniReader.h" />
     <ClInclude Include="IniReader\ini_parser.hpp" />
     <ClInclude Include="AlphaList.h" />
+    <ClInclude Include="FastGrass.h" />
     <ClInclude Include="FrameEffects.h" />
     <ClInclude Include="GamePatch.h" />
+    <ClInclude Include="GrassBatch.h" />
     <ClInclude Include="ProcObjects.h" />
     <ClInclude Include="ProcObjPlacement.h" />
     <ClInclude Include="RendererHooks.h" />

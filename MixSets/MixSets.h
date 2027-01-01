@@ -61,6 +61,7 @@ public:
 	static inline float G_ProcObjDensity[7] = { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f }; // See ProcObjects::Group
 	static inline bool G_ProcObjNaturalPlacement = false;
 	static inline bool G_FastAlphaSort = false;
+	static inline bool G_FastGrass = false;
 	static inline float G_RoadsignTextPull = -1.0f;
 	static inline bool G_RoadsignMipmaps = false;
 	static inline float G_WeaponIconScaleFix;

@@ -7,6 +7,7 @@
 #include "IMFX/BackfireFx.h"
 #include "IMFX/BarrelSmoke.h"
 #include "AlphaList.h"
+#include "FastGrass.h"
 #include "FrameEffects.h"
 #include "GamePatch.h"
 #include "ProcObjects.h"
@@ -1750,6 +1751,8 @@ void MixSets::ReadIni()
 		const bool changesGrassDist = !inSAMP || dtSAMP;
 		minGrassDist = changesGrassDist && ReadIniFloat(ini, &lg, "Densities", "MinGrassDist", &f) ? f : originalMinGrassDist;
 		maxGrassDist = changesGrassDist && ReadIniFloat(ini, &lg, "Densities", "MaxGrassDist", &f) ? f : originalMaxGrassDist;
+		G_FastGrass = ReadIniBool(ini, &lg, "Densities", "FastGrass");
+		FastGrass::Setup();
 
 		if ((inSAMP && !dtSAMP) || !ReadIniFloat(ini, &lg, "Densities", "ProcObjDrawDist", &G_ProcObjDrawDist)) G_ProcObjDrawDist = -1.0f;
 		static_assert(std::size(ProcObjects::GROUP_OPTIONS) == std::size(G_ProcObjDensity));

@@ -58,6 +58,7 @@ Release links `plugin.lib` and Debug links `plugin_d.lib`, both from `%PLUGIN_SD
 - `MixSets/ProcObjects.cpp`: draw distance of the procedural objects (procobj.dat), the density of each group of them, and `ProcObjNaturalPlacement`. The comment in `ProcObjects.h` lists the limits of the game that are in the way.
   - `ProcObjPlacement.h` is the placement itself, without game dependencies. The same triangle must always get the same objects.
   - After changes, run `tests\unit.bat` and the scenarios `procobj-*`, for SA-MP also `procobj-online`.
+- `MixSets/FastGrass.cpp`: draws up to 32 tufts of grass (plants.dat) as one model. Its maths is in `GrassBatch.h`, without game dependencies. The comment in `FastGrass.h` explains when a model can't replace the tufts.
 - `MixSets/Roadsigns.cpp`: text of the road signs (z-fighting with the board, mipmaps).
 - `MixSets/WeaponAnims.cpp`: loads the animation blocks that `weapon.dat` needs but `default.ide` doesn't load with the weapon model.
 - `MixSets/AnimNameViewer/`: on-screen animation name overlay.

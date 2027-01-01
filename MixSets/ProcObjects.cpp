@@ -1,9 +1,11 @@
 #include "ProcObjects.h"
 #include "MixSets.h"
 #include "GamePatch.h"
+#include "ProcObjPlacement.h"
 #include "CCamera.h"
 #include "CColStore.h"
 #include "CGame.h"
+#include "CKeyGen.h"
 #include "CMatrixLink.h"
 #include "CModelInfo.h"
 #include "CObject.h"
@@ -17,7 +19,11 @@
 #include <game_sa\common.h>
 #include <algorithm>
 #include <bit>
+#include <cfloat>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -30,6 +36,7 @@ namespace {
 	constexpr float VISIBLE_RADII = 200.0f;   // Objects aren't drawn further away than this many times their radius
 	constexpr float TOUCH_DISTANCE = 30.0f;   // Trees and cacti can be knocked over at least up to here
 	constexpr int MAX_TOUCHABLE = 120;        // The game allows 150, together with the lost parts of vehicles and others
+	constexpr float MAX_DENSITY = 4.0f;       // Times the original one
 	constexpr int ALL_TRIANGLES = 0xFAFAFAFA; // Instead of every 8th
 
 	// ---- Structures of the game which aren't in the SDK
@@ -51,17 +58,27 @@ namespace {
 
 	// A line of procobj.dat
 	struct ProcSurfaceInfo {
+		struct Scale {
+			float min, max;
+			float minZ, maxZ;
+		};
+
 		unsigned char surface;
 		char pad1[3];
 		int model;
-		char pad2[8];
+		float spacing;
+		float inverseSpacingSquared; // Objects per square meter
 		float minDistanceSquared;
-		char pad3[0x20];
+		float minRotation, maxRotation;
+		Scale scale;
+		float minOffsetZ, maxOffsetZ;
 		bool align;
-		char pad4[7];
+		char pad2[3];
+		float useGrid;
 		ProcObjectList objects;
 	};
 	static_assert(offsetof(ProcSurfaceInfo, minDistanceSquared) == 0x10 && offsetof(ProcSurfaceInfo, align) == 0x34);
+	static_assert(offsetof(ProcSurfaceInfo, scale) == 0x1C && offsetof(ProcSurfaceInfo, useGrid) == 0x38);
 	static_assert(offsetof(ProcSurfaceInfo, objects) == 0x3C && sizeof(ProcSurfaceInfo) == 0x48);
 
 	// Parts of a collision model, stored in front of its triangles
@@ -81,6 +98,7 @@ namespace {
 	CPlantLocTri*& unusedTriangles = *reinterpret_cast<CPlantLocTri**>(0xC03984);
 	CPlantLocTri** const usedTriangles = reinterpret_cast<CPlantLocTri**>(0xC03988); // 4 lists, for the kinds of grass
 	CPlantColEntEntry*& unusedEntities = *reinterpret_cast<CPlantColEntEntry**>(0xC03998);
+	CPlantColEntEntry*& usedEntities = *reinterpret_cast<CPlantColEntEntry**>(0xC0399C);
 	constexpr int OBJECTS_ONLY = 3; // Triangles without grass are in the last list
 
 	CMatrixLink* const matrixLists = reinterpret_cast<CMatrixLink*>(0xB74288); // Head and tail of: dynamic, static, free
@@ -89,18 +107,22 @@ namespace {
 
 	// ---- Original functions
 
+	using InitFunction = bool(__thiscall*)(void*);
 	using ExitFunction = void(__thiscall*)(void*);
 	using UpdateFunction = bool(__cdecl*)(const CVector*);
 	using ProcessEntityFunction = bool(__cdecl*)(CPlantColEntEntry*, const CVector*, int);
+	using ScatterFunction = int(__thiscall*)(ProcSurfaceInfo*, CPlantLocTri*);
 	using AddObjectFunction = ProcObjectItem*(__thiscall*)(ProcSurfaceInfo*, CVector, CVector, int);
 	using LoadCollisionFunction = void(__cdecl*)(CVector, int);
 	using VisibilityFunction = int(__cdecl*)(CEntity*, float*);
 	using FadeFunction = int(__cdecl*)(CBaseModelInfo*, CEntity*, float);
 
+	InitFunction originalInit;
 	ExitFunction originalExit;
 	UpdateFunction originalUpdate;
 	ProcessEntityFunction originalProcessEntity;
-	AddObjectFunction originalAddObject;
+	ScatterFunction originalScatter = reinterpret_cast<ScatterFunction>(0x5A3850);
+	AddObjectFunction originalAddObject = reinterpret_cast<AddObjectFunction>(0x5A32D0);
 	LoadCollisionFunction originalLoadCollision;
 	VisibilityFunction originalVisibility;
 	FadeFunction originalFade;
@@ -114,6 +136,11 @@ namespace {
 
 	bool IsEnabled() {
 		return MixSets::G_ProcObjDrawDist >= 0.0f;
+	}
+
+	// The densities and the natural placement also work without the draw distance
+	bool IsCustom() {
+		return MixSets::G_ProcObjNaturalPlacement || std::ranges::any_of(MixSets::G_ProcObjDensity, [](float density) { return density >= 0.0f; });
 	}
 
 	float availableDistance = 1.0f; // Part of the setting, less if there are too many objects
@@ -168,6 +195,254 @@ namespace {
 		return CModelInfo::ms_modelInfoPtrs[index];
 	}
 
+	// ---- Lines of procobj.dat
+
+	// Closer to the camera than this, the game creates no objects of a line. So with this distance it never does
+	constexpr float NEVER = FLT_MAX;
+
+	bool IsHidden(const ProcSurfaceInfo& info) {
+		return info.minDistanceSquared == NEVER;
+	}
+
+	using Group = ProcObjects::Group;
+
+	// Names of other mods have no group, they stay as they are
+	int FindGroup(const ProcSurfaceInfo& info) {
+		static const auto groups = [] {
+			std::unordered_map<unsigned int, int> groups;
+			const auto add = [&](Group group, std::initializer_list<const char*> names) {
+				for (const char* name : names)
+					groups[CKeyGen::GetUppercaseKey(name)] = group;
+			};
+			const auto addNumbered = [&](Group group, const char* format, int last) {
+				for (int i = 1; i <= last; ++i) {
+					char name[32];
+					snprintf(name, sizeof(name), format, i);
+					groups[CKeyGen::GetUppercaseKey(name)] = group;
+				}
+			};
+			add(Group::GRASS, { "gen_tallgrsnew", "veg_procgrasspatch", "procweegrs", "genVEG_tallgrass" });
+			addNumbered(Group::GRASS, "genVEG_tallgrass%02d", 12);
+			add(Group::FLOWERS, { "veg_procfpatch", "veg_procfpatch01", "veg_procfpatchwee", "veg_Pflowerswee", "veg_Pflowers2wee" });
+			addNumbered(Group::FLOWERS, "veg_Pflowers%02d", 4);
+			add(Group::BUSHES, { "genVEG_bushy", "sand_combush1", "sand_combush02", "sand_combush03", "sm_bush_large_1" });
+			addNumbered(Group::BUSHES, "genVEG_bush%02d", 19);
+			addNumbered(Group::BUSHES, "sand_plant%02d", 5);
+			add(Group::CACTI, { "sjmcacti2", "sm_des_pcklypr1", "sand_josh1", "sand_josh2" });
+			add(Group::TREES, { "sm_fir_scabg_PO", "Ash_PO", "Cedar1_PO", "Cedar2_PO", "Cedar3_PO", "Elmtreegrn_PO", "Elmtreegrn2_PO", "Locust_PO",
+				"Pinebg_PO", "Elmred_PO", "Elmdead_PO", "Hazelweetree_PO", "Elmredsm_PO", "Elmsparsesm_PO", "Elmweesm_PO" });
+			addNumbered(Group::TREES, "DEAD_TREE_%d", 20);
+			add(Group::ROCKS, { "p_rubble", "p_rubble2", "p_rubble03", "p_rubble04col", "p_rubble04bcol", "p_rubble05col", "p_rubble0bcol",
+				"p_rubblebig", "rockbrkq", "sm_scrub_rock3" });
+			add(Group::SEA_FLOOR, { "seaweed", "Starfish" });
+			addNumbered(Group::SEA_FLOOR, "searock%02d", 6);
+			return groups;
+		}();
+		const CBaseModelInfo* const model = GetModel(info.model);
+		const auto found = model ? groups.find(model->m_nKey) : groups.end();
+		if (found == groups.end())
+			return Group::NO_GROUP;
+		const bool isUnderwater = plugin::CallMethodAndReturn<bool, 0x55E710>(0xB79538, int(info.surface));
+		return isUnderwater ? Group::SEA_FLOOR : found->second; // There is rubble too
+	}
+
+	struct Line {
+		int group = Group::NO_GROUP;
+		float minDistanceSquared = 0.0f; // Of the game, while the line is hidden
+	};
+	std::vector<Line> lines; // Like surfaceInfos
+
+	// Also right when its collision file isn't loaded. The game sets this flag at the start, and never clears it
+	bool HasCollision(const CBaseModelInfo* model) {
+		return model->m_pColModel && model->m_pColModel->m_bHasCollisionVolumes;
+	}
+
+	bool IsObstacle(const CBaseModelInfo* model) {
+		return HasCollision(model) || model->m_nObjectInfoIndex != -1;
+	}
+
+	// The other players would still see it, and crash into it
+	bool IsSameForAllPlayers(int index) {
+		const CBaseModelInfo* const model = GetModel(surfaceInfos[index].model);
+		return MixSets::inSAMP && model && IsObstacle(model);
+	}
+
+	// Times the original one
+	float GetDensity(int index) {
+		const int group = lines[index].group;
+		const float density = group == Group::NO_GROUP ? -1.0f : MixSets::G_ProcObjDensity[group];
+		return density < 0.0f || IsSameForAllPlayers(index) ? 1.0f : (std::min)(density, MAX_DENSITY);
+	}
+
+	// ProcSurfaceInfo_c::Exit doesn't update the counters of the game
+	void RemoveObjects(ProcSurfaceInfo& info) {
+		for (const ProcObjectItem* item = info.objects.head; item; item = item->next) {
+			numTempObjects -= item->object->m_nType == ENTITY_TYPE_OBJECT;
+			numMatrices -= item->hasMatrix;
+		}
+		plugin::CallMethod<0x5A3270>(&info);
+	}
+
+	// ---- Natural placement, see ProcObjPlacement.h
+
+	struct GroundOfSurface {
+		ProcObjPlacement::Ground ground;
+		bool isReady = false;
+	};
+	GroundOfSurface grounds[256];
+
+	// The placements of the last triangle, the game asks for each line separately
+	struct {
+		bool isValid = false;
+		int surface;
+		CVector corners[3];
+		std::vector<ProcObjPlacement::Placement> list;
+	} placements;
+
+	void ForgetGrounds() {
+		for (GroundOfSurface& ground : grounds)
+			ground.isReady = false;
+		placements.isValid = false;
+	}
+
+	// A rigid grid is meant to look like one
+	bool IsNatural(int index) {
+		return MixSets::G_ProcObjNaturalPlacement && surfaceInfos[index].useGrid == 0.0f && !IsSameForAllPlayers(index);
+	}
+
+	float GetHeight(const CColModel* collision) {
+		return collision->m_boundBox.m_vecMax.z - collision->m_boundBox.m_vecMin.z;
+	}
+
+	// More than half of the rocks on mountains are so deep in the ground that nobody can see them
+	bool IsBuried(const ProcSurfaceInfo& info) {
+		const CColModel* const collision = GetModel(info.model)->m_pColModel;
+		return collision && GetHeight(collision) * (std::max)(info.scale.maxZ, 1.0f) + info.maxOffsetZ < -0.5f;
+	}
+
+	// A bit above the ground, as if it was an egg that fills its bounding box. Trees are narrow there, and so are rocks which are almost buried
+	float GetRadiusOnGround(const ProcSurfaceInfo& info) {
+		const CColModel* const collision = GetModel(info.model)->m_pColModel;
+		if (!collision || GetHeight(collision) <= 0.0f)
+			return 0.0f;
+		const CBoundingBox& box = collision->m_boundBox;
+		const float radius = (box.m_vecMax.x - box.m_vecMin.x + box.m_vecMax.y - box.m_vecMin.y) * 0.25f;
+		const float height = (0.5f - (info.minOffsetZ + info.maxOffsetZ) * 0.5f) / (GetHeight(collision) * 0.5f) - 1.0f; // -1 = bottom, 1 = top
+		return radius * std::sqrt((std::max)(1.0f - height * height, 0.0f));
+	}
+
+	const ProcObjPlacement::Ground& GetGround(int surface) {
+		GroundOfSurface& result = grounds[surface];
+		if (result.isReady)
+			return result.ground;
+
+		std::vector<ProcObjPlacement::Kind> kinds;
+		for (int i = 0; i < int(lines.size()); ++i) {
+			const ProcSurfaceInfo& info = surfaceInfos[i];
+			if (info.surface != surface || IsHidden(info) || !IsNatural(i) || IsBuried(info))
+				continue;
+
+			const CBaseModelInfo* const model = GetModel(info.model);
+			ProcObjPlacement::Kind kind = { i, model->m_nKey, info.inverseSpacingSquared * GetDensity(i) };
+			switch (lines[i].group) {
+			case Group::TREES:
+			case Group::CACTI:
+				kind.steepest = 0.5f, kind.flattest = 0.75f; // 60 and 41 degrees
+				break;
+			case Group::GRASS:
+			case Group::FLOWERS:
+			case Group::BUSHES:
+				kind.steepest = 0.3f, kind.flattest = 0.55f; // 73 and 57 degrees
+				break;
+			}
+			kind.isObstacle = IsObstacle(model);
+			kind.radius = kind.isObstacle ? GetRadiusOnGround(info) : 0.0f;
+			kinds.push_back(kind);
+		}
+		result.ground.Set(std::move(kinds), surface);
+		result.isReady = true;
+		return result.ground;
+	}
+
+	std::vector<CVector>* recordedPositions = nullptr; // AddObject only writes them down while this is set
+	bool isAddObjectHooked = false;
+
+	// Rocks and trees which are at their original places, in SA-MP
+	const std::vector<ProcObjPlacement::Obstacle>& GetOriginalObstacles(CPlantLocTri* triangle) {
+		static std::vector<ProcObjPlacement::Obstacle> obstacles;
+		static std::vector<CVector> positions;
+		obstacles.clear();
+		if (!isAddObjectHooked)
+			return obstacles;
+		for (int i = 0; i < int(lines.size()); ++i) {
+			ProcSurfaceInfo& info = surfaceInfos[i];
+			if (info.surface != triangle->m_nSurfaceType || !IsSameForAllPlayers(i))
+				continue;
+			const float radius = GetRadiusOnGround(info);
+			if (radius <= 0.0f)
+				continue;
+			positions.clear();
+			recordedPositions = &positions;
+			const float minDistanceSquared = std::exchange(info.minDistanceSquared, 0.0f);
+			originalScatter(&info, triangle);
+			info.minDistanceSquared = minDistanceSquared;
+			recordedPositions = nullptr;
+			for (const CVector& position : positions)
+				obstacles.push_back({ { position.x, position.y, position.z }, radius });
+		}
+		return obstacles;
+	}
+
+	const std::vector<ProcObjPlacement::Placement>& GetPlacements(CPlantLocTri* triangle) {
+		const CVector corners[3] = { triangle->m_V1, triangle->m_V2, triangle->m_V3 };
+		const int surface = triangle->m_nSurfaceType;
+		const ProcObjPlacement::Ground& ground = GetGround(surface);
+		if (placements.isValid && placements.surface == surface && memcmp(placements.corners, corners, sizeof(corners)) == 0)
+			return placements.list;
+
+		const auto toPoint = [](const CVector& v) { return ProcObjPlacement::Point{ v.x, v.y, v.z }; };
+		ground.Place(toPoint(corners[0]), toPoint(corners[1]), toPoint(corners[2]),
+			[&]() -> const auto& { return GetOriginalObstacles(triangle); }, placements.list);
+		placements.isValid = true;
+		placements.surface = surface;
+		std::copy(std::begin(corners), std::end(corners), placements.corners);
+		return placements.list;
+	}
+
+	// Hides the lines without objects. Returns true if the settings are different than before
+	bool UpdateLines() {
+		if (int(lines.size()) != numSurfaceInfos)
+			lines.assign(numSurfaceInfos, Line());
+		ForgetGrounds();
+
+		for (int i = 0; i < numSurfaceInfos; ++i) {
+			ProcSurfaceInfo& info = surfaceInfos[i];
+			lines[i].group = FindGroup(info);
+			const bool hide = GetDensity(i) <= 0.0f || info.spacing <= 0.0f; // The game also keeps lines with a model that doesn't exist
+			if (hide == IsHidden(info))
+				continue;
+			if (hide) {
+				lines[i].minDistanceSquared = std::exchange(info.minDistanceSquared, NEVER);
+				RemoveObjects(info);
+			}
+			else
+				info.minDistanceSquared = lines[i].minDistanceSquared;
+		}
+
+		static std::vector<float> lastSettings(std::size(MixSets::G_ProcObjDensity) + 1, -1.0f);
+		std::vector<float> settings(std::begin(MixSets::G_ProcObjDensity), std::end(MixSets::G_ProcObjDensity));
+		settings.push_back(MixSets::G_ProcObjNaturalPlacement ? 1.0f : -1.0f);
+		return std::exchange(lastSettings, settings) != settings;
+	}
+
+	// ProcObjectMan_c::Init, when a savegame is loaded or a new game starts. It reads procobj.dat again
+	bool __fastcall InitObjects(void* manager) {
+		const bool result = originalInit(manager);
+		lines.clear();
+		UpdateLines();
+		return result;
+	}
+
 	void UpdateSurfaces() {
 		for (Surface& surface : surfaces) {
 			surface.touchable = false;
@@ -175,6 +450,8 @@ namespace {
 			surface.objectDistance = 0.0f;
 		}
 		for (int i = 0; i < numSurfaceInfos; ++i) {
+			if (IsHidden(surfaceInfos[i]))
+				continue;
 			Surface& surface = surfaces[surfaceInfos[i].surface];
 			const CBaseModelInfo* const model = GetModel(surfaceInfos[i].model);
 			// From above the water, objects on the sea floor can't be seen far away
@@ -342,8 +619,7 @@ namespace {
 	}
 
 	bool IsSolid(const ProcSurfaceInfo& info) {
-		const CColModel* const collision = GetModel(info.model)->m_pColModel;
-		return collision && collision->m_pColData;
+		return HasCollision(GetModel(info.model));
 	}
 
 	// Nobody should get stuck in an object which appears close to the camera
@@ -355,6 +631,7 @@ namespace {
 	bool isTouchable = false;   // What is created now can be knocked over
 	bool isReplacement = false; // The same objects have been there before
 	bool checksPlace = true;
+	bool isStartingAgain = false; // The settings have changed, without the draw distance
 
 	// What happened to the objects of this triangle
 	bool wasOccupied = false; // Somebody was in the way
@@ -363,28 +640,55 @@ namespace {
 
 	ProcObjectItem* CreateObject(ProcSurfaceInfo* info, const CVector& position, const CVector& normal, int lighting) {
 		CBaseModelInfo* const model = GetModel(info->model);
-		const short objectInfo = model->m_nObjectInfoIndex;
 		const bool isLimited = numTempObjects >= MAX_TOUCHABLE;
-		if (isTouchable && isLimited && objectInfo != -1)
-			wasLimited = true;
-		if (!isTouchable || isLimited)
-			model->m_nObjectInfoIndex = -1; // Then the game creates a building
+		if (model->m_nObjectInfoIndex == -1 || (isTouchable && !isLimited))
+			return originalAddObject(info, position, normal, lighting);
+
+		// Then the game creates a building. Only these get a random size, it would change when somebody comes closer
+		wasLimited = wasLimited || isTouchable;
+		const short objectInfo = std::exchange(model->m_nObjectInfoIndex, short(-1));
+		const auto scale = std::exchange(info->scale, { 1.0f, 1.0f, 1.0f, 1.0f });
 		ProcObjectItem* const added = originalAddObject(info, position, normal, lighting);
+		info->scale = scale;
 		model->m_nObjectInfoIndex = objectInfo;
 		return added;
 	}
 
+	template<class Function>
+	Function GetCalled(uintptr_t address) {
+		return reinterpret_cast<Function>(injector::GetBranchDestination(address, true).as_int());
+	}
+
+	// If it gets a new RenderWare object later, that isn't scaled anymore
+	void KeepSize(ProcObjectItem* item) {
+		if (item->object->m_nType == ENTITY_TYPE_BUILDING)
+			item->object->bStreamingDontDelete = true;
+	}
+
 	// The places of the next objects depend on how many random numbers this one uses
 	ProcObjectItem* SkipObject() {
-		const auto random = reinterpret_cast<int(__cdecl*)()>(injector::GetBranchDestination(0x5A3476, true).as_int()); // SkyGfx has its own
+		const auto random = GetCalled<int(__cdecl*)()>(0x5A3476); // SkyGfx has its own
 		for (int i = 0; random && i < 4; ++i)
 			random();
 		return nullptr;
 	}
 
 	ProcObjectItem* __fastcall AddObject(ProcSurfaceInfo* info, void*, CVector position, CVector normal, int lighting) {
-		if (!IsEnabled())
-			return originalAddObject(info, position, normal, lighting);
+		if (recordedPositions) {
+			recordedPositions->push_back(position);
+			return SkipObject();
+		}
+		if (!IsEnabled()) {
+			if (isStartingAgain && IsSolid(*info) && IsOccupied(position, GetModel(info->model)->m_pColModel->m_boundSphere.m_fRadius))
+				return SkipObject();
+			ProcObjectItem* const item = unusedObjects.head;
+			ProcObjectItem* const added = originalAddObject(info, position, normal, lighting);
+			if (!added && item && unusedObjects.head != item)
+				AddUnusedObject(item);
+			if (added && IsCustom())
+				KeepSize(added);
+			return added;
+		}
 
 		if ((objectBudget <= 0 && !isReplacement) || !EnsureUnusedObject()) {
 			wasFull = true;
@@ -407,17 +711,67 @@ namespace {
 
 		--objectBudget;
 		--freePoolSlots;
-		// If it gets a new RenderWare object later, that isn't scaled anymore
-		if (added->object->m_nType == ENTITY_TYPE_BUILDING)
-			added->object->bStreamingDontDelete = true;
+		KeepSize(added);
 		return added;
 	}
 
-	void RequestModels(int surface) {
+	// Without its model an object is created too, but it never gets its random size. Returns true if all of them are there
+	bool RequestModels(int surface) {
+		bool areLoaded = true;
 		for (int i = 0; i < numSurfaceInfos; ++i) {
-			if (surfaceInfos[i].surface == surface && !GetModel(surfaceInfos[i].model)->m_pRwObject)
+			if (surfaceInfos[i].surface == surface && !IsHidden(surfaceInfos[i]) && !GetModel(surfaceInfos[i].model)->m_pRwObject) {
 				CStreaming::RequestModel(surfaceInfos[i].model, 0);
+				areLoaded = false;
+			}
 		}
+		return areLoaded;
+	}
+
+	// ProcSurfaceInfo_c::AddObjects, for a triangle and a line of procobj.dat with the same surface
+	int __fastcall Scatter(ProcSurfaceInfo* info, void*, CPlantLocTri* triangle) {
+		const int index = int(info - surfaceInfos);
+		if (index >= int(lines.size()) || (!IsCustom() && !IsEnabled()))
+			return originalScatter(info, triangle);
+		const float density = GetDensity(index);
+		const CVector center = (triangle->m_V1 + triangle->m_V2 + triangle->m_V3) * (1.0f / 3.0f);
+		if (density <= 0.0f || DistanceSquared(center, TheCamera.GetPosition()) < info->minDistanceSquared)
+			return 0;
+		// None of them, the game tries it again until at least one is added
+		if (!IsEnabled() && !RequestModels(triangle->m_nSurfaceType))
+			return 0;
+		if (!IsNatural(index)) {
+			const float spacing = std::exchange(info->spacing, info->spacing / std::sqrt(density));
+			const float inverseSpacingSquared = std::exchange(info->inverseSpacingSquared, info->inverseSpacingSquared * density);
+			const int numAdded = originalScatter(info, triangle);
+			info->spacing = spacing;
+			info->inverseSpacingSquared = inverseSpacingSquared;
+			return numAdded;
+		}
+
+		const auto& list = GetPlacements(triangle);
+		if (std::ranges::none_of(list, [&](const auto& placement) { return placement.id == index; }))
+			return 0;
+
+		CVector normal = CVector::Cross(triangle->m_V3 - triangle->m_V1, triangle->m_V2 - triangle->m_V1);
+		normal *= 1.0f / normal.Magnitude(); // Triangles without a surface have no placements
+
+		// AddObject gets the size and rotation from them
+		const auto random = GetCalled<int(__cdecl*)()>(0x5A3C75);
+		const auto setSeed = GetCalled<void(__cdecl*)(unsigned int)>(0x5A3C7D);
+		const int oldSeed = random();
+		int numAdded = 0;
+		for (const auto& placement : list) {
+			if (placement.id != index)
+				continue;
+			setSeed(placement.seed);
+			const CVector position(placement.position.x, placement.position.y, placement.position.z);
+			if (ProcObjectItem* const added = AddObject(info, nullptr, position, normal, triangle->m_nLighting)) {
+				added->triangle = triangle;
+				++numAdded;
+			}
+		}
+		setSeed(oldSeed);
+		return numAdded;
 	}
 
 	void RemoveObjects(CPlantLocTri* triangle) {
@@ -430,7 +784,7 @@ namespace {
 	bool IsFarEnoughForSolids(const CPlantLocTri* triangle, const CVector& camera) {
 		const float distance = DistanceSquared((triangle->m_V1 + triangle->m_V2 + triangle->m_V3) * (1.0f / 3.0f), camera);
 		return std::all_of(surfaceInfos, surfaceInfos + numSurfaceInfos, [&](const ProcSurfaceInfo& info) {
-			return info.surface != triangle->m_nSurfaceType || distance >= info.minDistanceSquared || !IsSolid(info);
+			return info.surface != triangle->m_nSurfaceType || distance >= info.minDistanceSquared || !IsSolid(info) || IsHidden(info);
 		});
 	}
 
@@ -468,6 +822,20 @@ namespace {
 		return false;
 	}
 
+	// All lines of procobj.dat for this ground, however close the camera is
+	template<class Filter>
+	void AddLines(CPlantLocTri* triangle, Filter filter) {
+		for (int i = 0; i < numSurfaceInfos; ++i) {
+			ProcSurfaceInfo& info = surfaceInfos[i];
+			if (info.surface != triangle->m_nSurfaceType || IsHidden(info) || !filter(info))
+				continue;
+			const float minDistanceSquared = std::exchange(info.minDistanceSquared, 0.0f);
+			if (Scatter(&info, nullptr, triangle) > 0)
+				triangle->m_createdObjects = true;
+			info.minDistanceSquared = minDistanceSquared;
+		}
+	}
+
 	// The game creates nothing close to the camera, so everything around is bare after a teleport. Here that only applies to solid
 	// objects during missions, their scripts could rely on it
 	void AddObjects(CPlantLocTri* triangle, float distanceSquared, const CVector& camera) {
@@ -479,7 +847,6 @@ namespace {
 		const bool addSolid = isFar || !isOnMission || isReplacement || IsFarEnoughForSolids(triangle, camera);
 		if (!addPlain && !addSolid)
 			return;
-		// Without its model an object is created too, but it never gets its random scale
 		if (!surfaces[triangle->m_nSurfaceType].modelsLoaded) {
 			RequestModels(triangle->m_nSurfaceType);
 			return;
@@ -488,15 +855,7 @@ namespace {
 		isTouchable = IsInTouch(triangle, camera, TOUCH_DISTANCE);
 		checksPlace = !isReplacement || triangle->m_pad & OCCUPIED;
 		wasOccupied = wasLimited = wasFull = false;
-		for (int i = 0; i < numSurfaceInfos; ++i) {
-			ProcSurfaceInfo& info = surfaceInfos[i];
-			if (info.surface != triangle->m_nSurfaceType || !(IsSolid(info) ? addSolid : addPlain))
-				continue;
-			const float minDistanceSquared = std::exchange(info.minDistanceSquared, 0.0f);
-			if (plugin::CallMethodAndReturn<int, 0x5A3850>(&info, triangle) > 0)
-				triangle->m_createdObjects = true;
-			info.minDistanceSquared = minDistanceSquared;
-		}
+		AddLines(triangle, [&](const ProcSurfaceInfo& info) { return IsSolid(info) ? addSolid : addPlain; });
 		if (wasFull) {
 			RemoveObjects(triangle); // All or nothing, the rest would never be added
 			return;
@@ -604,14 +963,17 @@ namespace {
 				continue;
 
 			const float distance = TriangleDistanceSquared(triangle->m_V1, triangle->m_V2, triangle->m_V3, camera);
+			const Surface& surface = surfaces[triangle->m_nSurfaceType];
+			if (surface.objects && surface.objectDistance > 0.0f)
+				triangle->m_createsObjects = true; // It can be from a time when all objects of this ground were turned off
 			bool keep;
 			if (triangle->m_createsObjects) {
-				const float keepObjects = surfaces[triangle->m_nSurfaceType].objectDistance + KEEP_DISTANCE;
+				const float keepObjects = surface.objectDistance + KEEP_DISTANCE;
 				if (triangle->m_createsPlants) {
 					if (distance >= keepPlants * keepPlants)
 						RemovePlants(triangle);
 				}
-				else if (distance < GRASS_DISTANCE * GRASS_DISTANCE && surfaces[triangle->m_nSurfaceType].plants)
+				else if (distance < GRASS_DISTANCE * GRASS_DISTANCE && surface.plants)
 					AddPlants(triangle);
 
 				keep = distance < keepObjects * keepObjects;
@@ -726,20 +1088,53 @@ namespace {
 		return originalUpdate(camera);
 	}
 
-	// The game has created what is there while the option was off. It doesn't know our bits of m_pad, they can be from anything
+	// Replaces everything that was created with the old settings
 	void StartAgain() {
-		for (int list = 0; list <= OBJECTS_ONLY; ++list) {
-			for (CPlantLocTri* triangle = usedTriangles[list]; triangle; triangle = triangle->m_pNextTri) {
+		const CVector camera = TheCamera.GetPosition();
+		std::vector<std::pair<float, CPlantLocTri*>> triangles;
+		for (CPlantColEntEntry* entry = usedEntities; entry; entry = entry->m_pNextEntry) {
+			for (int i = 0; entry->m_LocTriArray && i < entry->m_nNumTris; ++i) {
+				CPlantLocTri*& triangle = entry->m_LocTriArray[i];
+				if (!triangle)
+					continue;
 				if (triangle->m_createdObjects)
 					RemoveObjects(triangle);
-				triangle->m_pad = 0;
+				triangle->m_pad = 0; // The game doesn't know our bits, they can be from anything
+				if (IsEnabled())
+					continue; // ProcessEntity adds the new ones
+
+				// The game only removes them while the collision of the map model is loaded, and that isn't needed so far away anymore
+				const float distance = TriangleDistanceSquared(triangle->m_V1, triangle->m_V2, triangle->m_V3, camera);
+				if (distance >= GRASS_DISTANCE * GRASS_DISTANCE) {
+					ReleaseTriangle(triangle);
+					triangle = nullptr;
+				}
+				else if (triangle->m_createsObjects)
+					triangles.push_back({ distance, triangle });
 			}
 		}
+		if (triangles.empty())
+			return;
+
+		// The game would only add them further away from the camera, and it stayed bare here
+		for (const auto& [distance, triangle] : triangles)
+			RequestModels(triangle->m_nSurfaceType);
+		CStreaming::LoadAllRequestedModels(false);
+
+		std::ranges::sort(triangles); // Only 150 of the trees and cacti can exist, so the closest ones first
+		isStartingAgain = true;
+		for (const auto& [distance, triangle] : triangles)
+			AddLines(triangle, [](const ProcSurfaceInfo&) { return true; });
+		isStartingAgain = false;
 	}
 
 	// ProcObjectMan_c::Exit, before a savegame is loaded or a new game starts. It deletes the objects, but the triangles and the
 	// counter of the game don't know that: nothing would grow there until the player has been far away
 	void __fastcall RemoveAllObjects(void* manager) {
+		if (!IsEnabled() && !IsCustom()) {
+			originalExit(manager);
+			return;
+		}
 		for (int i = 0; i < numSurfaceInfos; ++i) {
 			for (const ProcObjectItem* item = surfaceInfos[i].objects.head; item; item = item->next)
 				numTempObjects -= item->object->m_nType == ENTITY_TYPE_OBJECT;
@@ -835,9 +1230,62 @@ namespace {
 	void RedirectCall(uintptr_t address, Original& original, Replacement replacement) {
 		original = reinterpret_cast<Original>(injector::MakeCALL(address, replacement, true).as_int());
 	}
+
+	// For ProcObjDrawDist and for the natural placement
+	bool HookAddObject() {
+		if (!isAddObjectHooked && AreCalls({ 0x5A3BD1, 0x5A3DCB })) {
+			RedirectCall(0x5A3BD1, originalAddObject, AddObject);
+			RedirectCall(0x5A3DCB, originalAddObject, AddObject);
+			isAddObjectHooked = true;
+		}
+		return isAddObjectHooked;
+	}
+
+	// Savegames and new games
+	bool HookRestart() {
+		static bool isHooked = false;
+		if (!isHooked && AreCalls({ 0x53C5B7, 0x53BE53 })) {
+			RedirectCall(0x53C5B7, originalExit, RemoveAllObjects);
+			RedirectCall(0x53BE53, originalInit, InitObjects);
+			isHooked = true;
+		}
+		return isHooked;
+	}
+
+	constexpr uintptr_t SCATTER = 0x5A3850;
+	constexpr uint8_t SCATTER_BEGINNING[] = { 0x83, 0xEC, 0x7C, 0x53, 0x55, 0x56 };
+
+	// The same instructions, then the rest of the function
+	__declspec(naked) void ScatterWithoutHook() {
+		__asm {
+			sub esp, 7Ch
+			push ebx
+			push ebp
+			push esi
+			mov eax, 5A3856h
+			jmp eax
+		}
+	}
+
+	// For the densities and the natural placement. With ProcObjDrawDist the game doesn't get there. The function itself jumps to ours
+	// and not the call at 0x5A3F4A, because III.VC.SA.LimitAdjuster has its own loop with another call
+	bool HookScatter() {
+		static bool isHooked = false;
+		if (!isHooked && memcmp(reinterpret_cast<const void*>(SCATTER), SCATTER_BEGINNING, sizeof(SCATTER_BEGINNING)) == 0) {
+			injector::MakeJMP(SCATTER, Scatter, true);
+			originalScatter = reinterpret_cast<ScatterFunction>(ScatterWithoutHook);
+			isHooked = true;
+		}
+		return isHooked || IsEnabled();
+	}
 }
 
 void ProcObjects::Setup() {
+	static bool wasUsed = false;
+	wasUsed = wasUsed || IsEnabled() || IsCustom();
+	if (!wasUsed)
+		return; // Exactly like the original game
+
 	// cmp numMatrices, 200. AddObject has its own limit
 	static GamePatch noMatrixLimit("ProcObjDrawDist", {
 		{ 0x5A3320, { 0x81, 0x3D, 0xB0, 0x7C, 0xBB, 0x00, 0xC8, 0x00, 0x00, 0x00 }, { 0x81, 0x3D, 0xB0, 0x7C, 0xBB, 0x00, 0xFF, 0xFF, 0xFF, 0x7F } },
@@ -851,31 +1299,34 @@ void ProcObjects::Setup() {
 
 	static bool installed = false;
 	if (IsEnabled() && !installed) {
-		if (!AreCalls({ 0x53C5B7, 0x53C159, 0x5DCF87, 0x5DD023, 0x5A3BD1, 0x5A3DCB, 0x40E8FD, 0x40E855, 0x554937, 0x732B92 })) {
+		if (!AreCalls({ 0x53C159, 0x5DCF87, 0x5DD023, 0x40E8FD, 0x40E855, 0x554937, 0x732B92 }) || !HookRestart() || !HookAddObject()) {
 			MixSets::lg << "ProcObjDrawDist is ignored, another mod already changes the procedural objects" << "\n";
 			MixSets::G_ProcObjDrawDist = -1.0f;
-			return;
 		}
-		installed = true;
-		RedirectCall(0x53C5B7, originalExit, RemoveAllObjects);
-		RedirectCall(0x53C159, originalUpdate, Update);
-		RedirectCall(0x5DCF87, originalProcessEntity, ProcessEntity);
-		RedirectCall(0x5DD023, originalProcessEntity, ProcessEntity);
-		RedirectCall(0x5A3BD1, originalAddObject, AddObject);
-		RedirectCall(0x5A3DCB, originalAddObject, AddObject);
-		RedirectCall(0x40E8FD, originalLoadCollision, LoadCollision);
-		RedirectCall(0x40E855, originalLoadCollision, LoadCollision); // While a remote-controlled vehicle is used
-		RedirectCall(0x554937, originalVisibility, SetupVisibility);
-		RedirectCall(0x732B92, originalFade, CalculateFade);
+		else {
+			installed = true;
+			RedirectCall(0x53C159, originalUpdate, Update);
+			RedirectCall(0x5DCF87, originalProcessEntity, ProcessEntity);
+			RedirectCall(0x5DD023, originalProcessEntity, ProcessEntity);
+			RedirectCall(0x40E8FD, originalLoadCollision, LoadCollision);
+			RedirectCall(0x40E855, originalLoadCollision, LoadCollision); // While a remote-controlled vehicle is used
+			RedirectCall(0x554937, originalVisibility, SetupVisibility);
+			RedirectCall(0x732B92, originalFade, CalculateFade);
+		}
 	}
-	static bool wasEnabled = false;
+
+	if (IsCustom() && !(HookRestart() & HookScatter() & HookAddObject()))
+		MixSets::lg << "The densities and placement of the procedural objects are incomplete, another mod changed the same code" << "\n";
+
+	const bool hasChanged = UpdateLines();
 	if (IsEnabled()) {
 		ReadSurfaces();
 		UpdateDistances();
-		if (!wasEnabled)
-			StartAgain();
 	}
-	wasEnabled = IsEnabled();
 	noMatrixLimit.Set(IsEnabled());
 	moreMapModels.Set(IsEnabled());
+
+	static bool wasEnabled = false;
+	if (std::exchange(wasEnabled, IsEnabled()) != IsEnabled() || hasChanged)
+		StartAgain();
 }

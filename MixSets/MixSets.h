@@ -58,6 +58,8 @@ public:
 	static inline float G_DrunkEffectFPS = -1.0f, G_ThunderFrequency = -1.0f, G_LightningFlashLength = -1.0f;
 	static inline bool G_OverrideSoundizeThunder = false;
 	static inline float G_ProcObjDrawDist = -1.0f;
+	static inline float G_ProcObjDensity[7] = { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f }; // See ProcObjects::Group
+	static inline bool G_ProcObjNaturalPlacement = false;
 	static inline bool G_FastAlphaSort = false;
 	static inline float G_RoadsignTextPull = -1.0f;
 	static inline bool G_RoadsignMipmaps = false;

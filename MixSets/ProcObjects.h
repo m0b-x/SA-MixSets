@@ -29,9 +29,29 @@
 	Two bugs of the game are fixed on the way. It loses an entry of its object list whenever it can't create an object,
 	until none are left: AddObject gives it back. And after loading a savegame, nothing grew where the player was
 	before: RemoveAllObjects.
+
+	Which objects there are, with or without the draw distance:
+	  - G_ProcObjDensity has a density for each Group of models, 0 = none of them. UpdateLines hides these lines of procobj.dat.
+	    The grass of plants.dat isn't made of objects, that one is turned off with NoGrass.
+	  - G_ProcObjNaturalPlacement replaces how the game scatters them: see ProcObjPlacement.h. Rocks which would be completely
+	    under the ground are left out.
+	  - In SA-MP both ignore everything with collision. Other players would still see it, and it has to be at the same place.
+	  - Without the draw distance, the game creates the objects with all its limits: Scatter and AddObject only replace where and how many.
 */
 class ProcObjects {
 public:
+	enum Group {
+		NO_GROUP = -1,
+		GRASS,
+		FLOWERS,
+		BUSHES,
+		CACTI,
+		TREES,
+		ROCKS,
+		SEA_FLOOR
+	};
+	static constexpr const char* GROUP_OPTIONS[] = { "ProcObjGrass", "ProcObjFlowers", "ProcObjBushes", "ProcObjCacti", "ProcObjTrees", "ProcObjRocks", "ProcObjSeaFloor" };
+
 	// Installs what the current settings need, can be called again
 	static void Setup();
 };

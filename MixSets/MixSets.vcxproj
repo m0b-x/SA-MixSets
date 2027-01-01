@@ -138,6 +138,7 @@
     <ClInclude Include="FrameEffects.h" />
     <ClInclude Include="GamePatch.h" />
     <ClInclude Include="ProcObjects.h" />
+    <ClInclude Include="ProcObjPlacement.h" />
     <ClInclude Include="OmpClientExit.h" />
     <ClInclude Include="Roadsigns.h" />
     <ClInclude Include="WeaponAnims.h" />

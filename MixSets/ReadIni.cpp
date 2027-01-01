@@ -1751,6 +1751,10 @@ void MixSets::ReadIni()
 		}
 
 		if ((inSAMP && !dtSAMP) || !ReadIniFloat(ini, &lg, "Densities", "ProcObjDrawDist", &G_ProcObjDrawDist)) G_ProcObjDrawDist = -1.0f;
+		static_assert(std::size(ProcObjects::GROUP_OPTIONS) == std::size(G_ProcObjDensity));
+		for (size_t group = 0; group < std::size(G_ProcObjDensity); ++group)
+			ReadIniFloat(ini, &lg, "Densities", ProcObjects::GROUP_OPTIONS[group], &G_ProcObjDensity[group]); // -1 if it isn't set
+		G_ProcObjNaturalPlacement = ReadIniBool(ini, &lg, "Densities", "ProcObjNaturalPlacement");
 		ProcObjects::Setup();
 		G_FastAlphaSort = ReadIniBool(ini, &lg, "Densities", "FastAlphaSort") || G_ProcObjDrawDist >= 0.0f;
 		AlphaList::Setup();

@@ -45,7 +45,9 @@ There are no automated tests. Runtime behaviour can only be checked in game, usi
 - `MixSets/FrameEffects.cpp`: effects which the game counts in frames (drunk camera and steering, lightning).
 - `MixSets/GamePatch.cpp`: replaces code of the game for an ini option, and undoes it on reload without touching the changes of other mods. Use it for new options instead of `WriteMemory` or `MakeNOP`; most old options don't use it yet.
 - `MixSets/AlphaList.cpp`: faster sorting of transparent objects. The original takes four times as long for twice the objects.
-- `MixSets/ProcObjects.cpp`: draw distance of the procedural objects (procobj.dat). The comment in `ProcObjects.h` lists the limits of the game that are in the way.
+- `MixSets/ProcObjects.cpp`: draw distance of the procedural objects (procobj.dat), the density of each group of them, and `ProcObjNaturalPlacement`. The comment in `ProcObjects.h` lists the limits of the game that are in the way.
+  - `ProcObjPlacement.h` is the placement itself, without game dependencies. The same triangle must always get the same objects.
+  - After changes, run `tests\unit.bat` and the scenarios `procobj-*`.
 - `MixSets/Roadsigns.cpp`: text of the road signs (z-fighting with the board, mipmaps).
 - `MixSets/WeaponAnims.cpp`: loads the animation blocks that `weapon.dat` needs but `default.ide` doesn't load with the weapon model.
 - `MixSets/AnimNameViewer/`: on-screen animation name overlay.

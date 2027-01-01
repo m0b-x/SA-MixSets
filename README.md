@@ -53,9 +53,12 @@ Fix2DGunflash         = 1     # (0|1) Enables the new gunflashes. Ignored if IMF
 GunflashFixSAMP       = 1     # (0|1) In SA-MP, also shows the flash of players with another weapon skill than yours
 LocalParticleFix      = 0     # (0|1) Draws the particles in local space. Works well with new particles, but not with "legacy particles"
 GunflashEmissionMult  = -1    # (1.0) Multiplier for the number of particles. "-1" = original
-GunflashOptimize      = 1     # (0|1|2) Fewer particles, for better FPS with fast weapons. 0 = off, 1 = always, 2 = only when the FPS is below GunflashOptimizeFPS
-GunflashSmokeInterval = 100   # (100) Milliseconds between two smokes of the same hand, for GunflashOptimize. 100 only affects the minigun, 200 also most automatic weapons
-GunflashOptimizeFPS   = 50    # (50) Only for GunflashOptimize = 2. Set it at least 10% below your FPS limit, otherwise it never turns off again
+GunflashOptimize      = 1     # (0|1|2) Skips some gun smoke when a weapon fires very fast, and some flash particles of shooters over 25 meters away. 0 = never, 1 = always, 2 = only while your FPS is low (see GunflashOptimizeFPS)
+GunflashSmokeInterval = 100   # (100) For GunflashOptimize: each hand makes new smoke at most once in this many milliseconds. Higher = less smoke. 100 only affects the minigun, 200 also most automatic weapons
+# Choose GunflashOptimizeFPS by your FPS limit, about 15-20% below it. Too close to the limit, and the particles stay reduced
+#   Singleplayer: limit 30 = 25, limit 60 = 50
+#   SA-MP (the limit is "fpslimit" in sa-mp.cfg, or /fpslimit in game): limit 50 = 40, limit 60 = 50, limit 90 = 75
+GunflashOptimizeFPS   = 50    # Only for GunflashOptimize = 2. Below this FPS the particles are reduced, until you have 10% more than this for 3 seconds
 ReloadWeaponDat       = 1     # (0|1) Also reloads weapon.dat when you reload MixSets
 BackfireFollowVehicle = 1     # (0|1) Keeps the exhaust flash of backfires on the vehicle. Only if you use Soundize and VehFuncs
 

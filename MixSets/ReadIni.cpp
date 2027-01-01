@@ -539,6 +539,15 @@ void MixSets::ReadIni_BeforeFirstFrame()
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 
+namespace {
+	// Only when the game exits: what it frees after that would crash. During the game RenderWare needs both, otherwise it
+	// can't use the memory of any freed object again. That was 350 bytes for each object of the map that came and went
+	void __cdecl StopFreeing() {
+		WriteMemory<uint8_t>(0x801D50, 0xC3, true); // RwFreeListFree
+		WriteMemory<uint8_t>(0x810C60, 0xC3, true); // Effects of a material (RpMatFX)
+	}
+}
+
 void MixSets::ReadIni()
 {
 	if (!bEnabled) return;
@@ -581,14 +590,14 @@ void MixSets::ReadIni()
 
 	G_SkipShutdown = ReadIniBool(ini, &lg, "System", "SkipShutdown");
 	if (G_SkipShutdown) {
-		MakeJMP(0x748E70, 0x748EE6, true); // jump all shutdown
+		MakeCALL(0x748E70, StopFreeing, true);
+		MakeJMP(0x748E75, 0x748EE6, true); // jump all shutdown
 		MakeJMP(0x8246F3, 0x824701, true);
 		MakeJMP(0x824733, 0x824741, true);
 
 
 		MakeNOP(0x748E6B, 5, true); // CGame::Shutdown
 		MakeNOP(0x748E82, 5, true); // RsEventHandler rsRWTERMINATE
-		MakeNOP(0x748E75, 5, true); // CAudioEngine::Shutdown
 
 		injector::MakeInline<0x748EDF, 0x748EDF + 7>([](injector::reg_pack& regs)
 			{
@@ -604,10 +613,6 @@ void MixSets::ReadIni()
 
 		MakeNOP(0x748E9C, 5, true);
 		MakeNOP(0x748EA6, 5, true);
-		WriteMemory<uint8_t>(0x810C60, 0xC3, true);
-
-		WriteMemory<uint8_t>(0x801D50, 0xC3, true);
-
 		MakeJMP(0x53C902, 0x53CAF1, true);
 	}
 

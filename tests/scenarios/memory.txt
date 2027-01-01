@@ -1,0 +1,12 @@
+# Flies the same laps again and again. After the second one the game must not need more and more memory: see "private" in the lines "lists".
+# It was 20 to 28 MB more for each lap while SkipShutdown = 1 kept RenderWare from using freed memory again
+repeat 6
+fly woods 4.04 250 5 woods
+fly desert 5.24 250 5 desert
+fly flint 1.2 250 5 flint
+fly mountain 0.6 250 5 mountain
+place woods
+settle
+lists lap
+end
+memory

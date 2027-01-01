@@ -9,6 +9,7 @@
     <ClCompile Include="ProcObjects.cpp" />
     <ClCompile Include="RendererHooks.cpp" />
     <ClCompile Include="Roadsigns.cpp" />
+    <ClCompile Include="SurfaceLight.cpp" />
     <ClCompile Include="WeaponAnims.cpp" />
     <ClCompile Include="ReadIni.cpp" />
     <ClCompile Include="IMFX\Gunflashes.cpp">
@@ -49,6 +50,8 @@
     <ClInclude Include="RendererHooks.h" />
     <ClInclude Include="OmpClientExit.h" />
     <ClInclude Include="Roadsigns.h" />
+    <ClInclude Include="SurfaceLight.h" />
+    <ClInclude Include="SurfacePatch.h" />
     <ClInclude Include="WeaponAnims.h" />
     <ClInclude Include="IMFX\BackfireFx.h">
       <Filter>IMFX</Filter>

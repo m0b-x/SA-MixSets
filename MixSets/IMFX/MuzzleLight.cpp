@@ -2,6 +2,7 @@
 #include "RigidPose.h"
 #include "ShotLight.h"
 #include "WeaponFx.h"
+#include "../SurfaceLight.h"
 #include "game_sa\common.h"
 #include "game_sa\CCamera.h"
 #include "game_sa\CClock.h"
@@ -35,6 +36,7 @@ namespace {
 	};
 
 	struct Light {
+		CVector source; // Surely not inside of a wall, unlike the muzzle and the hand
 		CVector pos;
 		float aimX, aimY; // Horizontal direction of the weapon
 		float distance;   // To the camera
@@ -86,6 +88,11 @@ namespace {
 		shot.ped->GetBonePosition(bonePos, shot.boneId, true);
 
 		Light light;
+		light.source = bonePos;
+		if (!shot.ped->bInVehicle) {
+			light.source.x = shot.ped->GetPosition().x;
+			light.source.y = shot.ped->GetPosition().y;
+		}
 		const rigid::Vec offset = { shot.muzzle.x + cfg.forwardOffset, shot.muzzle.y, shot.muzzle.z };
 		rigid::Store(light.pos, rigid::PointToWorld(*bone, offset));
 
@@ -131,6 +138,9 @@ namespace {
 			&light.pos, frontX, frontY, frontY, -frontX, 255,
 			static_cast<unsigned char>(red), static_cast<unsigned char>(green), static_cast<unsigned char>(blue),
 			GROUND_DEPTH, false, 1.0f, nullptr, false);
+
+		if (cfg.walls)
+			SurfaceLight::Add({ light.source, light.pos, light.groundRadius, red, green, blue, gpShadowExplosionTex });
 	}
 
 	void PlaceLights() {

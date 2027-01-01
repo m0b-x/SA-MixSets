@@ -106,6 +106,8 @@ namespace {
 				auto& particles = emitter->m_emitterPrts;
 				for (ListItem_c* it = particles.GetHead(); it; it = particles.GetNext(it)) {
 					auto* particle = reinterpret_cast<FxParticle*>(it);
+					if (particle->alpha != 255)
+						continue; // Done before
 					const auto found = std::ranges::lower_bound(attachedFxs, particle->system, {}, &AttachedFx::fx);
 					if (found != attachedFxs.end() && found->fx == particle->system && found->opacity < 1.0f)
 						SetOpacity(particle, found->opacity);

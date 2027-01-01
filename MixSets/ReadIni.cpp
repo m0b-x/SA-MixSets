@@ -12,6 +12,7 @@
 #include "GamePatch.h"
 #include "ProcObjects.h"
 #include "Roadsigns.h"
+#include "SurfaceLight.h"
 #include "WeaponAnims.h"
 #include <algorithm>
 #include "CGame.h"
@@ -2211,6 +2212,11 @@ void MixSets::ReadIni()
 		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashVehicleMaxHeight", &f)) light.vehicleMaxHeight = (std::max)(f, 0.0f);
 		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashVariation", &f) && f > 0.0f) light.variation = (std::min)(f, 1.0f);
 		if (ReadIniFloat(ini, &lg, "UnderFlash", "UnderflashNightBoost", &f) && f >= 0.0f) light.nightBoost = (std::min)(f, 5.0f);
+		if (ReadIniBool(ini, &lg, "UnderFlash", "UnderflashWalls")) {
+			light.walls = SurfaceLight::Setup();
+			if (!light.walls)
+				lg << "UnderflashWalls is ignored, another mod changed the same code" << "\n";
+		}
 
 		// Weapons without a line in the ini use the default. Also, they still point to the names which are cleared here
 		Gunflashes::AddDefaultWeaponData();

@@ -10,6 +10,8 @@ ASI plugin for GTA San Andreas 1.0 US (x86, C++ with MSVC inline asm). Reads `Mi
 | Installed mod, its ini and log | `%GTA_SA_DIR%\modloader\_Essentials MixSets\` |
 | plugin-sdk | `%PLUGIN_SDK_DIR%` = `D:\Alex\Jocuri\GTA SA\plugin-sdk-master` |
 | Reversed game source (reference only, not compiled in) | `D:\Alex\Jocuri\GTA SA\gta-reversed-master\source\game_sa` |
+| Ghidra 12.2 | `D:\Alex\Programare\ghidra_12.2_PUBLIC` |
+| Ghidra projects, scripts and text exports | `D:\Alex\Jocuri\GTA SA\MixSets research\ghidra` |
 
 `gta-reversed-master\SA-MixSets-master` is an older copy of this project. Do not edit it.
 
@@ -54,8 +56,29 @@ A new option normally needs a `G_*` member in `MixSets.h` and a `ReadIni*` call 
 ## Working with addresses
 
 - Addresses are for the 1.0 US exe (Hoodlum/Compact). To identify one, search for it in the reversed source: `RH_ScopedInstall(Name, 0xADDRESS)` maps addresses to functions.
+- Look for the address in the export of `III.VC.SA.LimitAdjuster.asi` too (see Ghidra). It replaces whole loops of the game, and a hook inside of the original one is never reached: with the calls at 0x5DCD31 and 0x5DBF6B it skips `ProcObjectMan_c::ProcessTriangleAdded`.
+- The installed exe (Hoodlum) has moved about 500 functions to 0x1556000-0x1577000. Their normal address only has a jump, so a patch further inside does nothing there. `query.py` shows `jumps to`. Such a patch needs both addresses, see `EnexEntries` in `ReadIni.cpp`.
 - When a hook replaces a game call, call the original address (`plugin::CallMethod<0x...>`) instead of an SDK lookalike. For example, the SDK's `CVector::Normalize` treats zero vectors differently from the game's `0x59C910`.
 - SA-MP is supported: check `inSAMP` before adding anything that changes gameplay.
+
+## Ghidra
+
+The installed `gta_sa.exe`, `skygfx.asi` and `III.VC.SA.LimitAdjuster.asi` are already analyzed and exported as text. Look things up with `scripts\query.py` in the Ghidra folder. It only reads the export, takes under a second, and any number can run at once:
+
+```powershell
+$q = 'D:\Alex\Jocuri\GTA SA\MixSets research\ghidra\scripts\query.py'
+python $q DrawTriPlants       # callers and decompiled code, by name or by any address inside
+python $q -a 0x5DAED2         # machine code with bytes around an address, to check a hook
+python $q -A 0x5DAD00         # machine code of the whole function
+python $q -x 0x8D132C         # everything that reads, writes or calls an address
+python $q -e skygfx -a 0x1000E819   # another program: its folder name in export\
+```
+
+- To see if a mod patches an address, search its export for it in lower case without `0x`, for example `5ddb3e`. Addresses that a mod calculates or reads from a file are not found this way.
+- `scripts\add-program.ps1 -File <asi> -Name <name>` adds another mod (about a minute). Different programs can be added at the same time.
+- Names come from gta-reversed and plugin-sdk (`names.tsv`), `FUN_...` has no known name. Types and parameters are guessed by Ghidra: trust the machine code over the decompiled code, and both over the reversed source.
+- It shows the files on disk, not what the mods have patched in the running game.
+- The exports are code of the game and of other people's mods: never commit them.
 
 ## Gotchas
 

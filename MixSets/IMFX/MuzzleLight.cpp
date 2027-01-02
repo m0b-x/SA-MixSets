@@ -1,4 +1,5 @@
 #include "MuzzleLight.h"
+#include "AfterPreRenderEvent.h"
 #include "RigidPose.h"
 #include "ShotLight.h"
 #include "WeaponFx.h"
@@ -46,9 +47,6 @@ namespace {
 
 	std::vector<Shot> shots; // Last one of each ped
 	std::vector<Light> lights; // Only used in PlaceLights, kept to not allocate every frame
-
-	// CWorld::ProcessPedsAfterPreRender call in Idle
-	CdeclEvent<AddressList<0x53EA03, H_CALL>, PRIORITY_AFTER, ArgPickNone, void()> afterPreRenderEvent;
 
 	// The bounding box is rotated with the vehicle, so wheelies, slopes and vehicles on their roof are still on the ground
 	float GetLowestPoint(const CMatrix& matrix, const CBoundingBox& box) {

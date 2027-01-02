@@ -1,0 +1,78 @@
+# Effects of the rocket launchers (35 and 36 in [IMFX_Gunflashes]), for peds and for the player, who isn't drawn while aiming.
+# On a runway, first without the two lines: no flash and no smoke at the weapon, only what the rocket itself has.
+# Needs the effect gunflash_rlauncher, otherwise nothing changes
+ini !35 !36
+place 150 2500 1.7 0 6
+settle 6
+# The first time after the game has started, he doesn't aim
+aim 35
+wait 1.5
+aim 0
+wait 0.5
+gunfight 1 35 7
+timescale 0.5
+wait 0.8
+shot ped-off-1
+wait 0.4
+shot ped-off-2
+effects gunflash_rlauncher 0
+wait 0.4
+shot ped-off-3
+timescale 1
+gunfight 0
+aim 35
+wait 3
+timescale 0.3
+fire
+shot player-off-1
+effects gunflash_rlauncher 0
+wait 1
+shot player-off-2
+timescale 1
+aim 0
+wait 4
+
+say with the effects
+ini IMFX_Gunflashes/35=gunflash_rlauncher IMFX_Gunflashes/36=gunflash_rlauncher
+gunfight 1 36 7
+timescale 0.5
+wait 0.8
+shot ped-1
+wait 0.4
+shot ped-2
+effects gunflash_rlauncher 1
+wait 0.4
+shot ped-3
+timescale 1
+gunfight 0
+# Until its smoke is gone
+wait 4
+aim 35
+wait 3
+timescale 0.3
+fire
+shot player-1
+effects gunflash_rlauncher 1
+wait 1
+shot player-2
+timescale 1
+wait 1
+shot player-3
+aim 0
+shot player-from-outside
+wait 5
+
+say like with the original FxsFuncs, which has its own effect: only the light
+write gta_sa.exe+33829E 83 A4 24 98 00 00 00 00 90 90 90
+gunfight 1 35 7
+wait 2.5
+shot ped-fxsfuncs
+effects gunflash_rlauncher 0
+gunfight 0
+
+# The other weapons still work
+gunfight 3 30 7
+wait 2
+shot ak47
+gunfight 0
+memory

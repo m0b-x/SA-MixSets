@@ -14,6 +14,7 @@ If you consider fixing something here, you should also consider fixing there: ht
 #include "../MixSets.h"
 
 #include "ePedBones.h"
+#include "AfterPreRenderEvent.h"
 #include "FxUpdateEvent.h"
 #include "WeaponFx.h"
 #include "MuzzleLight.h"
@@ -21,6 +22,7 @@ If you consider fixing something here, you should also consider fixing there: ht
 #include "eWeaponType.h"
 #include <algorithm>
 #include <chrono>
+#include <vector>
 using namespace plugin;
 
 // Constants
@@ -48,6 +50,9 @@ void Gunflashes::AddDefaultWeaponData()
 		weaponArray[weaponID] = WeaponData();
 	}
 	weaponArray[WEAPONTYPE_MINIGUN] = WeaponData();
+
+	// The original game has no gunflash for them, so only with a line in the ini
+	weaponArray[WEAPONTYPE_RLAUNCHER] = weaponArray[WEAPONTYPE_RLAUNCHER_HS] = WeaponData{ nullptr };
 }
 
 
@@ -70,6 +75,8 @@ static void MeasureFrame()
 	last = now;
 }
 
+static void SetupLaunchers();
+
 void Gunflashes::Setup(bool sampFix)
 {
 	installed = true;
@@ -91,6 +98,7 @@ void Gunflashes::Setup(bool sampFix)
 	MuzzleLight::Setup();
 	fxUpdateEvent.before += MeasureFrame;
 	Events::pedRenderEvent.before += ProcessPedRender;
+	SetupLaunchers();
 }
 
 static const WeaponData& GetWeaponData(unsigned int weaponID)
@@ -103,9 +111,8 @@ struct Muzzle {
 	RwV3d offset; // Relative to the bone, the barrel is along X
 };
 
-static Muzzle GetMuzzle(CPed* ped, bool leftHand)
+static Muzzle GetMuzzle(CPed* ped, bool leftHand, eWeaponType weaponType)
 {
-	const auto weaponType = ped->GetWeapon()->m_eWeaponType;
 	const RwV3d offset = CWeaponInfo::GetWeaponInfo(weaponType, ped->GetWeaponSkill(weaponType))->m_vecFireOffset;
 	if (!leftHand)
 		return { BONE_RIGHTWRIST, offset };
@@ -113,6 +120,68 @@ static Muzzle GetMuzzle(CPed* ped, bool leftHand)
 	// Same as CVisibilityPlugins::RenderWeaponPedsForPC places the second weapon:
 	// moved by (0.04, -0.05, 0.0), then rotated by 180 degrees around X
 	return { BONE_LEFTWRIST, { offset.x + 0.04f, 0.05f - offset.y, -offset.z } };
+}
+
+/*
+	Rocket launchers. They don't call Fx_c::TriggerGunshot like the other weapons, so this is the call in CWeapon::FireProjectile
+	that creates the rocket. Vehicles create their rockets somewhere else.
+
+	The player isn't drawn while aiming with a launcher (first person), so these effects can't wait for ProcessPedRender.
+*/
+namespace {
+	using AddProjectileFunction = bool(__cdecl*)(CEntity*, eWeaponType, CVector, float, CVector*, CEntity*);
+	AddProjectileFunction originalAddProjectile; // Of the game, or of another mod
+
+	struct LauncherShot {
+		CPed* ped;
+		eWeaponType weapon; // After the last rocket, the ped may already have another one when the effects are created
+	};
+	std::vector<LauncherShot> launcherShots; // Of this frame
+
+	// The original FxsFuncs does the same inside of CProjectileInfo::AddProjectile, and can't be told to stop it
+	bool HasLauncherEffectOfFxsFuncs() {
+		return *reinterpret_cast<const unsigned char*>(0x73829E) != 0xC7;
+	}
+
+	bool __cdecl AddProjectile(CEntity* creator, eWeaponType type, CVector origin, float force, CVector* direction, CEntity* target) {
+		const bool isFired = originalAddProjectile(creator, type, origin, force, direction, target);
+		if (!isFired || (type != WEAPONTYPE_ROCKET && type != WEAPONTYPE_ROCKET_HS) || !creator || creator->m_nType != ENTITY_TYPE_PED)
+			return isFired;
+
+		CPed* ped = reinterpret_cast<CPed*>(creator);
+		const eWeaponType weaponType = ped->GetWeapon()->m_eWeaponType;
+		const WeaponData& weapon = GetWeaponData(weaponType);
+		if ((weaponType == WEAPONTYPE_RLAUNCHER || weaponType == WEAPONTYPE_RLAUNCHER_HS) && weapon.particleName) {
+			launcherShots.push_back({ ped, weaponType });
+			const Muzzle muzzle = GetMuzzle(ped, false, weaponType);
+			MuzzleLight::OnShot(ped, muzzle.boneId, muzzle.offset, weapon.underFlash);
+		}
+		return isFired;
+	}
+
+	void CreateLauncherEffects() {
+		for (const LauncherShot& shot : launcherShots) {
+			if (HasLauncherEffectOfFxsFuncs())
+				break;
+			if (!WeaponFx::GetBoneMatrix(shot.ped, BONE_RIGHTWRIST))
+				continue;
+			RwV3d unused;
+			shot.ped->GetBonePosition(unused, BONE_RIGHTWRIST, true); // Updates the bones if the ped isn't drawn
+			// Launchers make smoke that lives for seconds, so it must not follow the weapon
+			Gunflashes::CreateGunflashEffects(shot.ped, false, shot.weapon, FxSpace::World);
+		}
+		launcherShots.clear();
+	}
+
+	void ForgetLauncherShots(CPed* ped) {
+		std::erase_if(launcherShots, [ped](const LauncherShot& shot) { return shot.ped == ped; });
+	}
+}
+
+static void SetupLaunchers() {
+	originalAddProjectile = reinterpret_cast<AddProjectileFunction>(injector::MakeCALL(0x741A53, AddProjectile, true).as_int());
+	afterPreRenderEvent += CreateLauncherEffects;
+	Events::pedDtorEvent.before += ForgetLauncherShots;
 }
 
 // Doesn't compare the weapon info like MyProcessUseGunTask. It differs for SA-MP players
@@ -181,8 +250,9 @@ void __fastcall Gunflashes::MyTriggerGunflash(Fx_c* fx, int, CEntity* entity, CV
 		// Both hands can fire in the same frame, don't clear the other one
 		(bLeftHand ? pedExtData.leftHandShotFrame : pedExtData.rightHandShotFrame) = CTimer::m_FrameCounter;
 
-		const WeaponData& weapon = GetWeaponData(owner->GetWeapon()->m_eWeaponType);
-		const Muzzle muzzle = GetMuzzle(owner, bLeftHand);
+		const eWeaponType weaponType = owner->GetWeapon()->m_eWeaponType;
+		const WeaponData& weapon = GetWeaponData(weaponType);
+		const Muzzle muzzle = GetMuzzle(owner, bLeftHand, weaponType);
 		MuzzleLight::OnShot(owner, muzzle.boneId, muzzle.offset, weapon.underFlash);
 		BarrelSmoke::OnShot(owner, muzzle.boneId, muzzle.offset, weapon.smoke);
 	}
@@ -209,15 +279,16 @@ void __fastcall Gunflashes::MyTriggerGunflash(Fx_c* fx, int, CEntity* entity, CV
 	bLeftHand = false;
 }
 
-void Gunflashes::CreateGunflashEffects(CPed* ped, bool leftHand) {
+void Gunflashes::CreateGunflashEffects(CPed* ped, bool leftHand, eWeaponType weaponType, FxSpace flashSpace) {
 	const float distance = CVector::Distance(ped->GetPosition(), TheCamera.GetPosition());
 	if (distance > MAX_FLASH_DISTANCE)
 		return;
 
-	const WeaponData& weapon = GetWeaponData(ped->GetWeapon()->m_eWeaponType);
-	const Muzzle muzzle = GetMuzzle(ped, leftHand);
+	const WeaponData& weapon = GetWeaponData(weaponType);
+	if (!weapon.particleName)
+		return;
+	const Muzzle muzzle = GetMuzzle(ped, leftHand, weaponType);
 
-	const FxSpace flashSpace = localParticleFix ? FxSpace::Local : FxSpace::Carried;
 	WeaponFx::Spawn(ped, muzzle.boneId, weapon.particleName, muzzle.offset, flashSpace, weapon.rotate, MixSets::G_GunflashEmissionMult,
 		limits.GetFlashScale(distance));
 
@@ -244,6 +315,8 @@ void Gunflashes::ProcessPedRender(CPed* ped) {
 	// Peds are rendered more than once per frame if there is a mirror
 	pedExtData.leftHandShotFrame = pedExtData.rightHandShotFrame = 0;
 
-	if (leftHandFired) CreateGunflashEffects(ped, true);
-	if (rightHandFired) CreateGunflashEffects(ped, false);
+	const eWeaponType weaponType = ped->GetWeapon()->m_eWeaponType;
+	const FxSpace flashSpace = localParticleFix ? FxSpace::Local : FxSpace::Carried;
+	if (leftHandFired) CreateGunflashEffects(ped, true, weaponType, flashSpace);
+	if (rightHandFired) CreateGunflashEffects(ped, false, weaponType, flashSpace);
 }

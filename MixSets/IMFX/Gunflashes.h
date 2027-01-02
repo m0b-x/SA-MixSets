@@ -10,6 +10,7 @@ If you consider fixing something here, you should also consider fixing there: ht
 #include "game_sa\CTaskSimpleUseGun.h"
 #include "GunflashLimits.h"
 #include "WeaponData.h"
+#include "WeaponFx.h"
 
 class Gunflashes {
 public:
@@ -39,7 +40,7 @@ public:
 
 	// Frame and effects processing
 	static void ProcessPedRender(CPed* ped);
-	static void CreateGunflashEffects(CPed* ped, bool leftHand);
+	static void CreateGunflashEffects(CPed* ped, bool leftHand, eWeaponType weaponType, FxSpace flashSpace);
 
 	// Gunflash handling
 	static bool __fastcall MyProcessUseGunTask(CTaskSimpleUseGun* task, int, CPed* ped);

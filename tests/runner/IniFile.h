@@ -46,10 +46,11 @@ private:
 
 	bool Add(const std::string& key, const std::string& value) {
 		const size_t slash = key.find('/');
-		const size_t section = slash == std::string::npos ? slash : text.find("[" + key.substr(0, slash) + "]");
+		// At the start of a line, comments also mention sections
+		const size_t section = slash == std::string::npos ? slash : text.find("\n[" + key.substr(0, slash) + "]");
 		if (section == std::string::npos)
 			return false;
-		text.insert((std::min)(text.find_first_of("\r\n", section), text.size()), "\r\n" + key.substr(slash + 1) + " = " + value);
+		text.insert((std::min)(text.find_first_of("\r\n", section + 1), text.size()), "\r\n" + key.substr(slash + 1) + " = " + value);
 		return true;
 	}
 

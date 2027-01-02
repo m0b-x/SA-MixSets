@@ -59,6 +59,9 @@
     <ClInclude Include="IMFX\BackfireFx.h">
       <Filter>IMFX</Filter>
     </ClInclude>
+    <ClInclude Include="IMFX\AfterPreRenderEvent.h">
+      <Filter>IMFX</Filter>
+    </ClInclude>
     <ClInclude Include="IMFX\BarrelHeat.h">
       <Filter>IMFX</Filter>
     </ClInclude>

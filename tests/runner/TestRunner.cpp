@@ -21,6 +21,9 @@
 //   driveby WEAPON [SPEED DISTANCE]     A car drives through the picture from left to right, a passenger shoots. It gets there after 2-3 seconds
 //   ceasefire                           All of them only aim
 //   player WEAPON TARGETX TARGETY TARGETZ           The player shoots
+//   aim WEAPON                          The player aims like somebody who plays, with the camera of the game: first person with a launcher. Until "aim 0"
+//   effects NAME COUNT                  Checks how many effects of effects.fxp with this name exist now, and tells where. COUNT can be "some"
+//   fire                                Presses the fire button while aiming
 // Settings
 //   ini KEY=VALUE ...                   Changes the ini and reloads it. !KEY removes the line, SECTION/KEY=VALUE also adds one
 //   set VARIABLE VALUE                  A variable of MixSets, needs MIXSETS_TEST_PDB. Or a float of the game, like 0x8D132C
@@ -108,6 +111,21 @@ namespace {
 		Game::Teleport(Game::Player(), flight.position);
 		const Vector eye = flight.position + Vector{ 0, 0, 6 };
 		Game::AimCamera(eye, eye + forward * 60.0f + Vector{ 0, 0, -8 });
+	}
+
+	// ---- Buttons of the player
+
+	bool isAiming = false, isFiring = false;
+	uintptr_t originalPads;
+
+	void __cdecl UpdatePads() {
+		reinterpret_cast<void(__cdecl*)()>(originalPads)();
+		if (!isAiming)
+			return;
+		const uintptr_t pad = 0xB73458;
+		At<short>(pad + 0x10A) = 0; // The mode decides which button does what
+		At<short>(pad + 0x0C) = 255;
+		At<short>(pad + 0x22) = isFiring ? 255 : 0;
 	}
 
 	std::vector<std::pair<int, int>> armed; // Peds and their weapons
@@ -698,6 +716,41 @@ namespace {
 		cars.push_back(car);
 	}
 
+	void Aim(int weapon) {
+		GameThread::Run([&] {
+			isAiming = weapon != 0;
+			if (!isAiming)
+				return;
+			const int player = Game::Command(0x1F5, { 0 }, true);
+			Game::Command(0x173, { player, view.direction * 57.29578f - 90.0f });
+			LoadModels({ WeaponModel(weapon) });
+			Game::Command(0x1B2, { player, weapon, 100 }); // Not with Arm, its shots aren't counted
+			Game::Command(0x1B9, { player, weapon });
+			Game::Command(0x2EB, {});
+			Game::Command(0x373, {}); // Camera behind the player
+		});
+		if (!weapon)
+			Look();
+	}
+
+	void CheckEffects(const std::string& name, const std::string& expected) {
+		int count = 0;
+		GameThread::Run([&] {
+			const uintptr_t manager = 0xA9AE80;
+			const uintptr_t blueprint = reinterpret_cast<uintptr_t(__thiscall*)(uintptr_t, const char*)>(0x4A9360)(manager, name.c_str());
+			for (uintptr_t effect = At<uintptr_t>(manager + 0x10); blueprint && effect; effect = At<uintptr_t>(effect)) {
+				if (At<uintptr_t>(effect + 8) != blueprint)
+					continue;
+				++count;
+				if (const uintptr_t parent = At<uintptr_t>(effect + 0xC)) {
+					const Vector at = At<Vector>(parent + 0x30), player = Game::Position(Game::Player()), camera = Game::CameraPosition();
+					Output::Write("  %s: %.2f %.2f %.2f from the player, %.2f from the camera\n", name.c_str(), at.x - player.x, at.y - player.y, at.z - player.z, Distance(at, camera));
+				}
+			}
+		});
+		Output::Check(expected == "some" ? count > 0 : count == atoi(expected.c_str()), name + "=" + std::to_string(count) + ", expected " + expected);
+	}
+
 	// With the same weapon, so it only aims
 	void CeaseFire() {
 		for (int ped : shooters) {
@@ -869,6 +922,15 @@ namespace {
 			GameThread::Run(CeaseFire);
 		else if (command == "player")
 			GameThread::Run([&] { Shoot(Game::Command(0x1F5, { 0 }, true), int(Number(words, 1, 31)), { Number(words, 2), Number(words, 3), Number(words, 4) }); });
+		else if (command == "effects")
+			CheckEffects(text(1), text(2));
+		else if (command == "aim")
+			Aim(int(Number(words, 1)));
+		else if (command == "fire") {
+			isFiring = true;
+			Sleep(150);
+			isFiring = false;
+		}
 		else if (command == "ini") {
 			if (!ChangeIni(Words(words.begin() + 1, words.end())))
 				Output::Check(false, "the ini wasn't reloaded");
@@ -997,6 +1059,7 @@ namespace {
 			PhaseTimers::Install();
 			originalShow = RedirectCall(0x745265, reinterpret_cast<void*>(ShowFrame));
 			originalFrame = RedirectCall(0x53ECBD, reinterpret_cast<void*>(Frame));
+			originalPads = RedirectCall(0x53BEE6, reinterpret_cast<void*>(UpdatePads));
 			isReady = true;
 		});
 		const D3DPRESENT_PARAMETERS& screen = At<D3DPRESENT_PARAMETERS>(0xC9C040);

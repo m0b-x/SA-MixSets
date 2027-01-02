@@ -32,7 +32,7 @@ public:
 	// Bone matrix of the current frame. Only final after PreRender. nullptr if the model doesn't have it
 	static RwMatrix* GetBoneMatrix(CPed* ped, int boneId);
 
-	// `offset` is relative to the bone. Has to be called while the ped is being rendered.
+	// `offset` is relative to the bone. Has to be called while the ped is being rendered, or from afterPreRenderEvent.
 	// `Local` becomes `Carried` for effects which the engine can't draw with local particles.
 	// `particleShare` (0-1) reduces the particles, but keeps at least one of each emitter that would have any.
 	// `opacity` (0-1) is the one of each particle.

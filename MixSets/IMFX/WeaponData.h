@@ -3,7 +3,7 @@
 
 // One line of [IMFX_Gunflashes]
 struct WeaponData {
-	const char* particleName = "gunflash";
+	const char* particleName = "gunflash"; // nullptr = no effects at all, for rocket launchers without a line
 	bool rotate = true;
 	float smoke = 1.0f;      // Amounts: 0 = off, 1 = normal, 0.5 = half, 2 = double
 	float underFlash = 1.0f;

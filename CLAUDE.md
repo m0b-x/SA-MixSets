@@ -38,6 +38,8 @@ Release links `plugin.lib` and Debug links `plugin_d.lib`, both from `%PLUGIN_SD
   - `-Asi <file>` tests another build than the installed one. With its `.pdb` next to it, scenarios can also read and change variables of MixSets. Set `LINK=/DEBUG:FULL` for that and delete the `IntDir` first, after a partial build the `.pdb` is incomplete.
   - `-Without` and `-Only` leave out folders of modloader, without changing its settings.
   - `-Server 127.0.0.1:7775` plays on a local open.mp server, for example `tests\scenarios\procobj-online.txt`. It needs the launcher of open.mp, and doesn't log in. Only use it with your own server.
+  - `tests\scenarios\everything.txt` uses all modules together, with a reload, another window, a savegame and a new game. Start it with all new options in `-Ini` after larger changes. `memory.txt` shows if the game needs more and more memory.
+  - For crashes inside of `ntdll.dll`, or in a different place each time, write `guard` into the scenario. `memory` then names the mod that frees memory twice or writes to freed memory.
 - `tests\frametimes.py` summarizes the `measure` commands of one or more runs, `tests\scenarios\baseline*.txt` are the places for that. Nothing else may use the CPU meanwhile.
 - `tests\profile.py` shows which functions of the game, the mods and the driver take the time, from the file of a `profile` command.
 
@@ -103,6 +105,8 @@ python $q -e skygfx -a 0x1000E819   # another program: its folder name in export
 - The engine can't draw effects with `FX_INFO_TRAIL` or `FX_INFO_DIR` as local particles (it skips their transform). `WeaponFx::Spawn` detects them and moves world particles instead.
 - `MixSets.cpp` is Latin-1, not UTF-8, and `MixSets.cpp`, `ReadIni.cpp` and the `.vcxproj` use CRLF. Edit them in a way that preserves the bytes.
 - Only 150 dynamic objects of all kinds can exist (`CObject::nNoTempObjects`, 0xBB4A70). With more, the game silently creates no new ones: no trees that can be knocked over, no lost parts of vehicles.
+  - So which trees exist depends on where the camera came from. Scenarios that compare objects use `approach` before, not only `place`.
+- The game can delete the model of any building or procedural object that isn't in the area of the player (`CStreaming::RemoveBuildingsNotInArea`, script command 04BB), for example when a building is entered. Code that keeps pointers to them has to check them in each frame.
 - Don't raise `m_fDrawDistance` of a model for good: map objects with more than 300 units (times the draw distance setting) are loaded as "big buildings", without collision.
 - `CFont` reads past the end of a string that has a `~` without a second one. Replace `~` in any text that comes from files before printing it.
 - `RpAnimBlendClumpGetNumAssociations` crashes on a clump without animation data. `RpAnimBlendClumpGetFirstAssociation` returns null for it.

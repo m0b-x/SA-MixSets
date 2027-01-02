@@ -154,7 +154,7 @@ namespace {
 	// The renderer ignores normal models which are further away. 300 units, Project2DFX makes it more
 	float RendererDistance() {
 		constexpr uintptr_t COMPARE = 0x5545E6; // fcomp dword ptr [...], in CRenderer::SetupEntityVisibility
-		return injector::ReadMemory<uint16_t>(COMPARE, true) == 0x1DD8 ? **reinterpret_cast<const float* const*>(COMPARE + 2) : 300.0f;
+		return injector::ReadMemory<uint16_t>(COMPARE) == 0x1DD8 ? **reinterpret_cast<const float* const*>(COMPARE + 2) : 300.0f;
 	}
 
 	// Pebbles are only a few pixels large that far away
@@ -668,7 +668,7 @@ namespace {
 
 	template<class Function>
 	Function GetCalled(uintptr_t address) {
-		return reinterpret_cast<Function>(injector::GetBranchDestination(address, true).as_int());
+		return reinterpret_cast<Function>(injector::GetBranchDestination(address, false).as_int()); // No VirtualProtect, it took 1% of the time while flying
 	}
 
 	// If it gets a new RenderWare object later, that isn't scaled anymore

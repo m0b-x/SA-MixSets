@@ -108,5 +108,6 @@ python $q -e skygfx -a 0x1000E819   # another program: its folder name in export
   - So which trees exist depends on where the camera came from. Scenarios that compare objects use `approach` before, not only `place`.
 - The game can delete the model of any building or procedural object that isn't in the area of the player (`CStreaming::RemoveBuildingsNotInArea`, script command 04BB), for example when a building is entered. Code that keeps pointers to them has to check them in each frame.
 - Don't raise `m_fDrawDistance` of a model for good: map objects with more than 300 units (times the draw distance setting) are loaded as "big buildings", without collision.
+- `injector::GetBranchDestination`, and `ReadMemory` with `true`, call `VirtualProtect`, which is slow. Reading doesn't need it: pass `false` in code that runs while playing.
 - `CFont` reads past the end of a string that has a `~` without a second one. Replace `~` in any text that comes from files before printing it.
 - `RpAnimBlendClumpGetNumAssociations` crashes on a clump without animation data. `RpAnimBlendClumpGetFirstAssociation` returns null for it.

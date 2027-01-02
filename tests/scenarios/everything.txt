@@ -1,0 +1,75 @@
+# All modules together: pictures, gunfights, a reload, another window, a savegame, a new game and a building. Checks the memory, and
+# that all objects stay at their places. Start it with the new options in -Ini, and once without them to compare the pictures. All of them:
+# -Ini Densities/ProcObjMergeDist=100,NoGrass=0,Densities/FastGrass=1,MaxGrassDist=150,New_Gunflash_System/GunflashBarrelSmoke=1,
+#      UnderFlash/UnderflashVariation=0.3,UnderFlash/UnderflashNightBoost=1.5,UnderFlash/UnderflashWalls=1
+place desert
+settle
+objects desert
+shot desert
+gunfight 10 30 8
+wait 3
+shot desert-gunfight
+gunfight 0
+memory
+
+place grass
+settle
+shot grass
+weather 8
+wait 3
+shot grass-storm
+weather 1
+
+place flint
+settle
+shot flint
+
+approach woods
+settle
+objects woods
+shot woods
+time 0
+gunfight 10 30 8
+wait 3
+shot woods-night
+gunfight 0
+time 12
+memory
+
+say reload
+ini
+settle
+objects woods-reloaded
+same woods woods-reloaded 300
+memory
+
+say another window
+alttab 2
+settle
+shot woods-alttab
+memory
+
+say savegame
+save
+load
+approach woods
+settle
+objects woods-loaded
+same woods woods-loaded 300
+shot woods-loaded
+memory
+
+say new game
+newgame
+place desert
+settle
+objects desert-newgame
+same desert desert-newgame 250
+shot desert-newgame
+interior 1 290.5 -37.5 1000.6 2.2 3.8 20
+wait 3
+gunfight 3 30 4
+wait 3
+shot ammunation
+gunfight 0
+memory

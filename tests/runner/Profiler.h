@@ -89,6 +89,18 @@ public:
 		Output::Write("%s\n", texts.c_str());
 	}
 
+	// From a copy of the stack
+	static std::string Callers(const uintptr_t* stack, size_t size) {
+		if (code.empty())
+			FindCode();
+		std::string callers;
+		for (size_t i = 0; i < size; ++i) {
+			if (IsReturnAddress(stack[i]))
+				callers += " " + Where(stack[i]);
+		}
+		return callers;
+	}
+
 	static std::string Where(uintptr_t address) {
 		HMODULE module = nullptr;
 		char path[MAX_PATH] = "?", text[MAX_PATH + 16];

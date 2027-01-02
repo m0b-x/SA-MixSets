@@ -4,6 +4,7 @@
 //   place NAME                          One of PLACES below
 //   place X Y [UP DIRECTION DOWN]       Somewhere else
 //   interior AREA X Y Z [UP DIRECTION DOWN]         Inside of a building, Z is the floor
+//                                       Gyms only after "mission 1", otherwise the game has no free script left after a moment and crashes
 //   look DIRECTION [UP DOWN]            Turns the camera there
 //   approach NAME [DISTANCE SPEED]      Comes from further away, as if somebody was driving
 //   fly NAME DIRECTION SPEED SECONDS MEASUREMENT    Measures while flying above the ground
@@ -30,11 +31,15 @@
 // Results
 //   wait SECONDS, settle [SECONDS]      Settle: until nothing is loaded or created anymore, but not longer than this
 //   alttab [SECONDS]                    Another window is in the foreground. Without window mods, Direct3D loses its device by that
+//   freeze SECONDS                      The whole game stands still, also its network. A server drops the player after some seconds, then the game
+//                                       has to connect again
 //   shot NAME[.png]                     Picture, a .jpg without ending
 //   measure NAME SECONDS                Frame times in milliseconds
 //   profile NAME SECONDS                For tests/profile.py
 //   lists NAME                          How many objects, draw calls etc. there are
 //   memory                              Checks all heaps of the game and the mods for damage, long before that crashes the game
+//   guard [MEGABYTES]                   "memory" also shows who frees memory twice or writes to freed memory, in MixSets or another mod.
+//                                       Keeps so much of it, default: 96. Slow while loading
 //   pools                               How full the lists of the game are. It crashes without a message when some of them have no space left
 //   hide DISTANCE                       Procedural objects further away exist, but aren't drawn. 0 = off
 //   objects NAME [anysize]              Remembers all procedural objects, and writes them into a file. Checks their sizes, the ones
@@ -46,6 +51,7 @@
 //   repeat COUNT ... end
 
 #include "Game.h"
+#include "HeapGuard.h"
 #include "IniFile.h"
 #include "Measure.h"
 #include "ProcObjectSet.h"
@@ -499,6 +505,27 @@ namespace {
 		});
 	}
 
+	void Freeze(float seconds) {
+		std::vector<HANDLE> threads;
+		const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+		THREADENTRY32 entry = { sizeof(entry) };
+		for (BOOL isFound = Thread32First(snapshot, &entry); isFound; isFound = Thread32Next(snapshot, &entry)) {
+			if (entry.th32OwnerProcessID == GetCurrentProcessId() && entry.th32ThreadID != GetCurrentThreadId()) {
+				if (const HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME, FALSE, entry.th32ThreadID))
+					threads.push_back(thread);
+			}
+		}
+		CloseHandle(snapshot);
+		// Nothing here may need memory: one of the threads could have the lock of the heap
+		for (HANDLE thread : threads)
+			SuspendThread(thread);
+		Sleep(DWORD(seconds * 1000.0f));
+		for (HANDLE thread : threads)
+			ResumeThread(thread);
+		for (HANDLE thread : threads)
+			CloseHandle(thread);
+	}
+
 	void AltTab(float seconds) {
 		char path[MAX_PATH] = "";
 		GetModuleFileNameA(GetModuleHandleA("TestRunner.dll"), path, MAX_PATH);
@@ -556,7 +583,9 @@ namespace {
 					Dump(static_cast<char*>(last.lpData) + last.cbData, 32).c_str());
 			}
 		}
-		Output::Check(!damaged, "memory, " + std::to_string(count) + " heaps");
+		int errors = 0;
+		GameThread::Run([&] { errors = HeapGuard::Check(); });
+		Output::Check(!damaged && !errors, "memory, " + std::to_string(count) + " heaps" + (errors ? ", " + std::to_string(errors) + " errors with freed memory" : ""));
 	}
 
 	// ---- Ini
@@ -879,6 +908,8 @@ namespace {
 			Sleep(DWORD(Number(words, 1, 1.0f) * 1000.0f));
 		else if (command == "settle")
 			Settle(Number(words, 1, 12.0f));
+		else if (command == "freeze")
+			Freeze(Number(words, 1));
 		else if (command == "alttab")
 			AltTab(Number(words, 1, 3.0f));
 		else if (command == "shot") {
@@ -894,6 +925,8 @@ namespace {
 		}
 		else if (command == "lists")
 			Lists(text(1));
+		else if (command == "guard")
+			GameThread::Run([&] { Output::Check(HeapGuard::Start(size_t(Number(words, 1, 96.0f))), "guard"); });
 		else if (command == "memory")
 			CheckMemory();
 		else if (command == "pools")

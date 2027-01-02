@@ -1,0 +1,18 @@
+# The server drops the player and the game connects again by itself. Objects with collision must not move by that. Needs a .pdb file
+# Start it with: -Server HOST:PORT and the options to test in -Ini
+expect MixSets::inSAMP 1
+wait 4
+approach flint
+settle
+objects flint anysize
+shot before
+freeze 30
+wait 3
+shot lost
+wait 25
+shot connected-again
+approach flint
+settle
+objects flint-again anysize
+same flint flint-again 75 solid
+memory

@@ -19,6 +19,7 @@
 	  The game rolls for its end once per frame: after 0.36 seconds on average at 30 FPS. It also rolls
 	  for the flicker, and counts the frames to know how close the lightning was: longer = louder and
 	  sooner thunder. That is kept like at 30 FPS too, whatever the multiplier is.
+	With G_NoLightningFlash the sky doesn't become white and the world doesn't become bright. The thunder stays as it is.
 
 	All are read when they are used, so they can change at any time. Negative = like the original game.
 */
@@ -27,6 +28,6 @@ public:
 	// Installs what the current settings need, can be called again
 	static void Setup();
 
-	// Once per frame, before the scripts
+	// Once per frame, after CWeather::Update and before the scripts
 	static void OnFrame();
 };

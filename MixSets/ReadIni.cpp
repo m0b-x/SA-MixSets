@@ -510,6 +510,7 @@ void MixSets::ReadIni_BeforeFirstFrame()
 	if (!ReadIniFloat(ini, &lg, "New_Additions", "ThunderFrequency", &G_ThunderFrequency)) G_ThunderFrequency = -1.0f;
 	if (!ReadIniFloat(ini, &lg, "New_Additions", "LightningFlashLength", &G_LightningFlashLength)) G_LightningFlashLength = -1.0f;
 	G_OverrideSoundizeThunder = ReadIniBool(ini, &lg, "New_Additions", "OverrideSoundizeThunder");
+	G_NoLightningFlash = ReadIniBool(ini, &lg, "New_Additions", "NoLightningFlash");
 	FrameEffects::Setup();
 
 	if (!ReadIniFloat(ini, &lg, "New_Additions", "RoadsignTextPull", &G_RoadsignTextPull)) G_RoadsignTextPull = -1.0f;

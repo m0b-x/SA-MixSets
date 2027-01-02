@@ -4,6 +4,7 @@
 #include "CTimer.h"
 #include "CPad.h"
 #include "CGeneral.h"
+#include "CWeather.h"
 #include <Psapi.h>
 #include <algorithm>
 #include <cmath>
@@ -268,4 +269,7 @@ void FrameEffects::OnFrame() {
 	const float timeScale = CTimer::ms_fTimeScale;
 	frameStep = timeScale > 0.01f ? CTimer::ms_fTimeStep / timeScale : CTimer::ms_fTimeStep;
 	RecordSteering();
+	// CWeather::Update only reads it to find out when it changes, everything else is drawing (the game and SkyGFX)
+	if (MixSets::G_NoLightningFlash)
+		CWeather::LightningFlash = false;
 }

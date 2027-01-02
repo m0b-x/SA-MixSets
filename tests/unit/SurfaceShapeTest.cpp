@@ -138,12 +138,6 @@ namespace {
 
 		Triangle back;
 		back.Set(c[0], c[2], c[1]);
-		Triangle moved;
-		const Point away = { 0.01f, 0.1f, 0 };
-		moved.Set(c[0] + away, c[1] + away, c[2] + away);
-		list.Find(std::vector{ lower, moved }, { 1, 0, 0 }, 2.5f);
-		Check(CountItems(list) == 1, "a wall that overlaps is lit once");
-
 		// Both go through the same point
 		Triangle across;
 		across.Set(Point{ c[0].y, c[0].x, c[0].z }, Point{ c[1].y, c[1].x, c[1].z }, Point{ c[2].y, c[2].x, c[2].z });
@@ -151,6 +145,90 @@ namespace {
 		Check(std::fabs(across.normal.y) > 0.999f && CountItems(list) == 2, "walls that cross are both lit");
 		const auto count = [&](float x) { list.Find(std::vector{ lower, back }, { x, 0, 0 }, 2.5f); return CountItems(list); };
 		Check(count(1) == 1 && count(-1) == 1, "both sides of a thin wall are kept");
+	}
+
+	bool IsInside(const Patch& patch, const Point& point) {
+		int numLeft = 0, numRight = 0;
+		for (int i = 0; i < patch.count; ++i) {
+			const Point& a = patch.vertices[i].position;
+			const Point& b = patch.vertices[(i + 1) % patch.count].position;
+			((b.y - a.y) * (point.z - a.z) - (b.z - a.z) * (point.y - a.y) > 0.0f ? numLeft : numRight)++;
+		}
+		return !numLeft || !numRight;
+	}
+
+	using Triangles = std::vector<Triangle>;
+
+	Triangles Join(Triangles a, const Triangles& b) {
+		a.insert(a.end(), b.begin(), b.end());
+		return a;
+	}
+
+	Triangles GetWall(float y1, float y2, float z1, float z2, float x = 0.0f) {
+		Triangles wall(2);
+		wall[0].Set({ x, y1, z1 }, { x, y2, z2 }, { x, y2, z1 });
+		wall[1].Set({ x, y1, z1 }, { x, y1, z2 }, { x, y2, z2 });
+		return wall;
+	}
+
+	// For walls at about x = 0, completely in the light. Returns the area of all parts
+	float CheckLitOnce(const Triangles& triangles, const char* name, int maxWrong = 0) {
+		static LitList list;
+		list.Find(triangles, { 1, 0, 0 }, 5.0f);
+		int numTwice = 0, numDark = 0;
+		for (float y = -2.0f; y < 2.0f; y += 0.0513f)
+			for (float z = -2.0f; z < 2.0f; z += 0.0517f) {
+				const bool isWall = std::ranges::any_of(triangles, [&](const Triangle& triangle) { return IsInside(triangle, { 0, y, z }); });
+				const auto numLit = std::ranges::count_if(list, [&](const auto& item) { return IsInside(item.patch, { 0, y, z }); });
+				numTwice += numLit > 1;
+				numDark += isWall && !numLit;
+			}
+		Check(numTwice + numDark <= maxWrong, "%s: %d points are lit twice, %d are dark", name, numTwice, numDark);
+		float area = 0.0f;
+		for (const auto& item : list)
+			area += Area(item.patch);
+		return area;
+	}
+
+	void TestOverlap() {
+		const Triangles wall = GetWall(-1, 1, -1, 1);
+		const auto check = [&](const Triangles& other, float area, const char* name) {
+			for (const Triangles& both : { Join(wall, other), Join(other, wall) }) {
+				const float found = CheckLitOnce(both, name);
+				Check(std::fabs(found - area) < 0.001f, "%s: the area is %g, not %g", name, found, area);
+			}
+		};
+		check(wall, 4, "the same wall");
+		check(GetWall(0.3f, 1.7f, -0.5f, 1.5f), 4 + 2.8f - 1.05f, "a partial overlap");
+		check(GetWall(0.3f, 1.7f, -0.5f, 1.5f, 0.02f), 4 + 2.8f - 1.05f, "2 cm in front");
+		check(GetWall(-0.5f, 0.2f, -0.3f, 0.4f), 4, "one inside of the other");
+		check(GetWall(-1.5f, 1.5f, -0.2f, 0.2f), 4.4f, "a cross");
+
+		// The corner of the second one is in the middle of an edge
+		static LitList list;
+		const Triangles neighbours = Join(GetWall(1, 1.5f, -1, 1), GetWall(-1, 0, 1, 1.5f));
+		check(neighbours, 5.5f, "neighbours");
+		list.Find(Join(wall, neighbours), { 1, 0, 0 }, 5.0f);
+		Check(CountItems(list) == 6, "neighbours aren't cut, %zu parts", CountItems(list));
+		Triangle spike; // Only its corner touches the edge of the wall
+		spike.Set({ 0, 1, 0 }, { 0, 1.5f, 1 }, { 0, 1.5f, -1 });
+		list.Find(Join({ spike }, wall), { 1, 0, 0 }, 5.0f);
+		Check(spike.normal.x > 0.999f && CountItems(list) == 3, "a corner doesn't cut, %zu parts", CountItems(list));
+		list.Find(Join(wall, GetWall(-1, 1, -1, 1, 0.1f)), { 1, 0, 0 }, 5.0f);
+		Check(CountItems(list) == 4, "walls 10 cm apart are both kept");
+
+		std::mt19937 random(2);
+		std::uniform_real_distribution<float> position(-1.9f, 1.9f);
+		const auto point = [&] { return Point{ 0, position(random), position(random) }; };
+		for (int i = 0; i < 500; ++i) {
+			Triangles triangles;
+			while (triangles.size() < 4) {
+				Triangle triangle;
+				if (triangle.Set(point(), point(), point()) && triangle.normal.x > 0.0f)
+					triangles.push_back(triangle);
+			}
+			CheckLitOnce(triangles, "random triangles", 40); // Of 6000. Strips of less than 1 cm aren't cut
+		}
 	}
 
 	void TestSides() {
@@ -288,6 +366,7 @@ int main() {
 	TestCeiling();
 	TestList();
 	TestTwice();
+	TestOverlap();
 	TestSides();
 	TestDrawnSide();
 	TestShadow();

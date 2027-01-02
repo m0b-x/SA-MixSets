@@ -135,21 +135,23 @@ namespace SurfacePatch {
 
 	// The part of a triangle inside of the square around the light
 	struct Patch {
-		Vertex vertices[7]; // A convex polygon
-		int count = 0;      // 0 if the light doesn't reach it
-		float brightness;   // 0-1, less the further away the light is
+		static constexpr int MAX_CORNERS = 12; // Each cut can add one
+		Vertex vertices[MAX_CORNERS]; // A convex polygon
+		int count = 0; // 0 if the light doesn't reach it
+		float brightness; // 0-1, less the further away the light is
 	};
 
-	// Keeps the part of the polygon where side * (u or v) is not above 1
-	inline void Cut(Patch& patch, float Vertex::* axis, float side) {
-		Vertex input[7];
+	// Keeps the part of the polygon where the value isn't negative
+	template<class GetValue>
+	void Cut(Patch& patch, const GetValue& getValue) {
+		Vertex input[Patch::MAX_CORNERS];
 		const int count = patch.count;
 		std::copy_n(patch.vertices, count, input);
 		patch.count = 0;
 		for (int i = 0; i < count; ++i) {
 			const Vertex& current = input[i];
 			const Vertex& next = input[(i + 1) % count];
-			const float inside = 1.0f - side * (current.*axis), nextInside = 1.0f - side * (next.*axis);
+			const float inside = getValue(current), nextInside = getValue(next);
 			if (inside >= 0.0f)
 				patch.vertices[patch.count++] = current;
 			if ((inside >= 0.0f) != (nextInside >= 0.0f)) {
@@ -185,7 +187,7 @@ namespace SurfacePatch {
 		}
 		for (float Vertex::* axis : { &Vertex::u, &Vertex::v })
 			for (float side : { -1.0f, 1.0f })
-				Cut(patch, axis, side);
+				Cut(patch, [&](const Vertex& vertex) { return 1.0f - side * (vertex.*axis); });
 		for (int i = 0; i < patch.count; ++i) {
 			patch.vertices[i].u = patch.vertices[i].u * 0.5f + 0.5f;
 			patch.vertices[i].v = patch.vertices[i].v * 0.5f + 0.5f;
@@ -213,8 +215,8 @@ namespace SurfacePatch {
 			const Triangle* triangle;
 			Patch patch;
 			Vertex center;
-			bool isVisible; // At least a part of it
-			const Item* nextOnPlane;
+			bool isVisible = false; // At least a part of it
+			const Item* nextOnPlane = nullptr;
 		};
 
 		// The list points to these triangles
@@ -225,13 +227,13 @@ namespace SurfacePatch {
 				const Patch patch = Light(triangle, light, radius);
 				if (patch.count < 3)
 					continue; // Most of them. The plane of a triangle can be close although the triangle itself is far away
-				const Vertex center = GetCenter(patch);
-				if (IsLitAlready(triangle, center.position))
-					continue;
 				if (count == MAX_ITEMS)
 					break;
-				items[count] = { &triangle, patch, center, false };
-				AddToPlane(items[count++]);
+				const size_t first = count;
+				items[count++] = { &triangle, patch, GetCenter(patch) };
+				CutOutLitParts(first);
+				if (count > first)
+					AddToPlane(items[first]);
 			}
 			FindShadows(light, radius);
 		}
@@ -253,11 +255,53 @@ namespace SurfacePatch {
 			return false;
 		}
 
-		// Some maps have a wall twice, or walls that overlap
-		bool IsLitAlready(const Triangle& triangle, const Point& center) const {
-			return std::any_of(planes, planes + numPlanes, [&](const Plane& plane) {
-				return std::fabs(Dot(center, plane.normal) - plane.offset) < 0.03f && Dot(plane.normal, triangle.normal) > 0.99f && IsOnWall(plane, center);
-			});
+		// Some maps have a wall twice, or walls that overlap. Each point must be lit once
+		void CutOutLitParts(size_t first) {
+			const Point center = items[first].center.position, normal = items[first].triangle->normal;
+			for (const Plane& plane : std::span(planes, numPlanes)) {
+				const bool isSame = std::fabs(Dot(center, plane.normal) - plane.offset) < 0.03f && Dot(plane.normal, normal) > 0.99f;
+				for (const Item* lit = isSame ? plane.first : nullptr; lit; lit = lit->nextOnPlane)
+					for (size_t i = count; i-- > first;) // New parts are added behind it
+						CutOut(*lit->triangle, i);
+			}
+		}
+
+		// Replaces the item with its parts next to the triangle. Neighbours that only touch it aren't changed
+		void CutOut(const Triangle& lit, size_t index) {
+			constexpr float MIN_WIDTH = 0.01f;
+			const Item& item = items[index];
+			const std::span corners(item.patch.vertices, item.patch.count);
+			Point inwards[3];
+			const auto getDepth = [&](const Vertex& vertex, int side) { return Dot(vertex.position - lit.corners[side], inwards[side]); };
+			for (int side = 0; side < 3; ++side) {
+				const Point edge = lit.corners[(side + 1) % 3] - lit.corners[side];
+				inwards[side] = Cross(edge, lit.normal) * (1.0f / Length(edge));
+				if (std::ranges::all_of(corners, [&](const Vertex& vertex) { return getDepth(vertex, side) < MIN_WIDTH; }))
+					return;
+			}
+			if (corners.size() + 3 > Patch::MAX_CORNERS)
+				return;
+
+			const Triangle* const triangle = item.triangle;
+			Patch inside = item.patch, parts[3];
+			for (int side = 0; side < 3; ++side) {
+				float min = 0.0f, max = 0.0f;
+				for (const Vertex& vertex : std::span(inside.vertices, inside.count)) {
+					min = (std::min)(min, getDepth(vertex, side));
+					max = (std::max)(max, getDepth(vertex, side));
+				}
+				if (max < MIN_WIDTH)
+					return;
+				if (min > -MIN_WIDTH)
+					continue;
+				parts[side] = inside;
+				Cut(parts[side], [&](const Vertex& vertex) { return -getDepth(vertex, side); });
+				Cut(inside, [&](const Vertex& vertex) { return getDepth(vertex, side); });
+			}
+			items[index] = items[--count];
+			for (const Patch& part : parts)
+				if (part.count && count < MAX_ITEMS)
+					items[count++] = { triangle, part, GetCenter(part) };
 		}
 
 		// Interiors have many triangles on few planes
